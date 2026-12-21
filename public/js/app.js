@@ -796,8 +796,8 @@ function createCard(card, options) {
     ? el("a", { class: "card-btn article-origin", href, target: "_blank", rel: "noopener noreferrer", text: "원문 보기 ↗" })
     : null;
   const origRowChildren = [];
-  if (origTitle) origRowChildren.push(origTitle);
   if (originLink) origRowChildren.push(originLink);
+  if (origTitle) origRowChildren.push(origTitle);
   const origRow = origRowChildren.length ? el("div", { class: "article-orig-row" }, origRowChildren) : null;
 
   // 4) 핵심 한줄 요약 (기존 '왜 중요할까' 라벨 → '핵심 한줄 요약') — 원문 제목 줄 아래 강조 줄
