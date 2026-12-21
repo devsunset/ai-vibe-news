@@ -589,7 +589,8 @@ function applyCategoryFromCard(rawCategory) {
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
-// 북마크 화면 카테고리 탭: 현재 날짜 필터 범위 안의 북마크 건수를 함께 표시한다.
+// 북마크 화면 카테고리 탭: 현재 날짜 필터 범위 안의 북마크 건수를 내부적으로만 계산해 빈 탭 흐림 처리에 쓴다.
+// 탭 옆 건수 숫자는 표시하지 않는다(탭 이름만 표시).
 function renderBookmarksCategoryTabs() {
   const container = $("bm-category-tabs");
   if (!container) return;
@@ -619,7 +620,7 @@ function renderBookmarksCategoryTabs() {
           renderBookmarks();
         },
       },
-      [opt.label, el("span", { class: "cat-count", text: String(count), "aria-hidden": "true" })]
+      [opt.label]
     );
     if (active) activeButton = button;
     container.appendChild(button);
@@ -781,6 +782,30 @@ function buildRelated(related) {
   return details;
 }
 
+// 유튜브 카드 판별 — category 가 youtube 이거나 url 이 youtube.com / youtu.be 인 경우
+function isYoutubeCard(card) {
+  if (!card) return false;
+  if (normalizeCategoryKey(card.category || "", "") === "youtube") return true;
+  const raw = String(card.url || "").trim();
+  if (!raw) return false;
+  try {
+    const host = new URL(raw).hostname.toLowerCase();
+    return host === "youtube.com" || host === "youtu.be" || host.endsWith(".youtube.com");
+  } catch (err) {
+    return /(^|\/\/)(www\.|m\.)?(youtube\.com|youtu\.be)(\/|$)/i.test(raw);
+  }
+}
+
+// 유튜브 영상 종류 — /shorts/ 링크면 'shorts'(쇼츠), 그 외(/watch?v= 등)는 'video'(영상)
+function youtubeKind(url) {
+  return String(url || "").indexOf("/shorts/") !== -1 ? "shorts" : "video";
+}
+
+// 기존 D1 데이터 제목 앞에 붙어 있는 [쇼츠] / [영상] 힌트를 제거해 배지와 중복되지 않게 한다.
+function stripYoutubeKindPrefix(text) {
+  return String(text || "").replace(/^\s*(?:\[(?:쇼츠|영상)\]\s*)+/, "").trim();
+}
+
 function createCard(card, options) {
   options = options || {};
   const summary = card.summary || {};
@@ -818,14 +843,24 @@ function createCard(card, options) {
   }
   const meta = el("div", { class: "article-meta" }, metaChildren);
 
-  // 2) 제목 (한국어 기사 제목)
-  const titleText = card.title_ko || "(제목 없음)";
+  // 2) 제목 (한국어 기사 제목) — 유튜브 카드는 제목 맨 앞에 [쇼츠]/[영상] 배지 표시
+  const isYoutube = isYoutubeCard(card);
+  const ytKind = isYoutube ? youtubeKind(card.url) : "";
+  const ytKindLabel = ytKind === "shorts" ? "쇼츠" : "영상";
+  const rawTitleText = card.title_ko || "(제목 없음)";
+  const titleText = isYoutube ? (stripYoutubeKindPrefix(rawTitleText) || "(제목 없음)") : rawTitleText;
   const titleLink = href
     ? el("a", { href, target: "_blank", rel: "noopener noreferrer", text: titleText })
     : el("span", { text: titleText });
-  const title = el("h2", { class: "article-title" }, [titleLink]);
+  const titleChildren = [];
+  if (isYoutube) {
+    titleChildren.push(el("span", { class: "yt-kind-badge yt-kind-" + ytKind, text: ytKindLabel }));
+  }
+  titleChildren.push(titleLink);
+  const title = el("h2", { class: "article-title" }, titleChildren);
 
-  // 3) 원문 제목 + 원문 보기 ↗ — 한국어 제목 바로 아래 한 줄 (한국어 기사라 제목이 같으면 원문 보기 버튼만)
+  // 3) 원문 제목 + 원문 보기 ↗ — 한국어 제목 바로 아래 한 줄
+  //    유튜브 카드는 모두 한국어 유튜브라 원문 줄(.article-orig-row)을 렌더링하지 않는다(시청 버튼은 하단 액션 바로 이동).
   const origTitleText = String(card.title_orig || "").trim();
   const origTitle =
     origTitleText && origTitleText !== String(titleText).trim()
@@ -837,7 +872,7 @@ function createCard(card, options) {
   const origRowChildren = [];
   if (originLink) origRowChildren.push(originLink);
   if (origTitle) origRowChildren.push(origTitle);
-  const origRow = origRowChildren.length ? el("div", { class: "article-orig-row" }, origRowChildren) : null;
+  const origRow = !isYoutube && origRowChildren.length ? el("div", { class: "article-orig-row" }, origRowChildren) : null;
 
   // 4) 핵심 한줄 요약 (기존 '왜 중요할까' 라벨 → '핵심 한줄 요약') — 소제목 한 줄 + 아래 본문 줄
   const keyLine = summary.why_it_matters
@@ -922,8 +957,21 @@ function createCard(card, options) {
   if (related) extraParts.push(related);
   const extraBox = extraParts.length ? el("div", { class: "article-detail" }, extraParts) : null;
 
-  // 카드 하단 액션 바 — 북마크 · 유용해요 · 링크 복사 (원문 보기는 제목 아래로 이동 · 모두 같은 30px 소프트 버튼)
-  const actionButtons = [bookmarkBtn];
+  // 카드 하단 액션 바 — (유튜브: ▶ 쇼츠/영상 보기 ↗) · 북마크 · 유용해요 · 링크 복사 (모두 같은 30px 소프트 버튼)
+  const actionButtons = [];
+  if (isYoutube && href) {
+    actionButtons.push(
+      el("a", {
+        class: "card-btn yt-watch-btn yt-watch-" + ytKind,
+        href,
+        target: "_blank",
+        rel: "noopener noreferrer",
+        text: "▶ " + ytKindLabel + " 보기 ↗",
+        "aria-label": "유튜브 " + ytKindLabel + " 보기 (새 창)",
+      })
+    );
+  }
+  actionButtons.push(bookmarkBtn);
   if (!options.hideVote && card.id) {
     const voteBtn = el("button", {
       class: "card-btn vote-btn",
