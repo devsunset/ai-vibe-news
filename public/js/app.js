@@ -2090,6 +2090,7 @@ async function loadStatus() {
     }
     state.admin.sources = (Array.isArray(data.sources) ? data.sources : []).map((s) =>
       Object.assign({}, s, {
+        id: s.id || s.source_id,
         enabled: s.enabled === undefined ? true : Boolean(s.enabled),
         keyword_filter: Array.isArray(s.keyword_filter) ? s.keyword_filter : [],
       })

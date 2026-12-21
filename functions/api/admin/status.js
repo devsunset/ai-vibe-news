@@ -73,6 +73,7 @@ export async function onRequestGet(context) {
     const h = healthById[cs.id];
     seen.add(cs.id);
     sources.push({
+      id: cs.id,
       source_id: cs.id,
       source_name: (h && h.source_name) || cs.name,
       ...healthFields(h),
@@ -92,6 +93,7 @@ export async function onRequestGet(context) {
     const h = healthRows[i];
     if (seen.has(h.source_id)) continue;
     sources.push({
+      id: h.source_id,
       source_id: h.source_id,
       source_name: h.source_name || h.source_id,
       ...healthFields(h),
