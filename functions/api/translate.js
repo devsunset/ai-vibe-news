@@ -217,10 +217,10 @@ function extractResolvedFromBatch(text) {
 
 async function resolveGoogleNewsUrl(url) {
   const articleId = (url.pathname.split("/articles/")[1] || "").split("/")[0];
-  if (!articleId) return "";
+  if (!articleId) return { url: "", error: "no_id" };
 
   const legacy = decodeOldGoogleNewsId(articleId);
-  if (legacy) return legacy;
+  if (legacy) return { url: legacy, error: "" };
 
   const pageUrl = new URL(url.href);
   pageUrl.searchParams.set("hl", "en-US");
@@ -228,10 +228,10 @@ async function resolveGoogleNewsUrl(url) {
   pageUrl.searchParams.set("ceid", "US:en");
 
   const page = await fetchHtml(pageUrl.href, 1);
-  if (!page.ok || !page.html) return "";
+  if (!page.ok || !page.html) return { url: "", error: "page_" + (page.error || "empty") };
   const sg = /data-n-a-sg="([^"]+)"/.exec(page.html);
   const ts = /data-n-a-ts="([^"]+)"/.exec(page.html);
-  if (!sg || !ts) return "";
+  if (!sg || !ts) return { url: "", error: "no_sig" };
 
   const payload = [
     "Fbv4je",
@@ -259,11 +259,13 @@ async function resolveGoogleNewsUrl(url) {
       },
       FETCH_TIMEOUT_MS
     );
-    if (!resp.ok) return "";
+    if (!resp.ok) return { url: "", error: "batch_http_" + resp.status };
     const resolved = extractResolvedFromBatch(await resp.text());
-    return toUrl(resolved) ? resolved : "";
+    if (!resolved) return { url: "", error: "batch_parse" };
+    if (!toUrl(resolved)) return { url: "", error: "batch_bad_url" };
+    return { url: resolved, error: "" };
   } catch (err) {
-    return "";
+    return { url: "", error: "batch_fetch_failed" };
   }
 }
 
@@ -450,7 +452,7 @@ async function translateToKorean(env, input) {
 // ---------------------------------------------------------------------------
 // 핸들러
 // ---------------------------------------------------------------------------
-function buildFallbackPayload(row, resolvedUrl, reason) {
+function buildFallbackPayload(row, resolvedUrl, reason, detail) {
   const summary = parseJson(row.summary_json, {});
   const lines = Array.isArray(summary.summary_3lines) ? summary.summary_3lines : [];
   const originUrl = (resolvedUrl && toUrl(resolvedUrl) && resolvedUrl) || row.url || "";
@@ -458,6 +460,7 @@ function buildFallbackPayload(row, resolvedUrl, reason) {
     ok: true,
     fallback: true,
     fallback_reason: reason,
+    fallback_detail: detail || "",
     id: row.id,
     title_ko: row.title_ko || "",
     title_orig: row.title_orig || "",
@@ -521,6 +524,7 @@ export async function onRequestGet(context) {
   let resolvedUrl = baseUrl ? baseUrl.href : "";
   let html = "";
   let fetchError = "";
+  let fetchDetail = "";
 
   // ---- 3) 원문 HTML 가져오기 (+ Google News 리다이렉트 해석) ----
   if (!baseUrl) {
@@ -530,14 +534,16 @@ export async function onRequestGet(context) {
     if (isGoogleNewsUrl(baseUrl)) {
       try {
         const real = await resolveGoogleNewsUrl(baseUrl);
-        if (real) {
-          resolvedUrl = real;
-          target = real;
+        if (real && real.url) {
+          resolvedUrl = real.url;
+          target = real.url;
         } else {
           fetchError = "google_news_unresolved";
+          fetchDetail = (real && real.error) || "unknown";
         }
       } catch (err) {
         fetchError = "google_news_unresolved";
+        fetchDetail = "exception";
       }
     }
     if (target && !fetchError) {
@@ -609,7 +615,7 @@ export async function onRequestGet(context) {
   }
 
   // ---- 6) 폴백: 저장 요약 + 파파고/원문 링크 ----
-  const fallback = buildFallbackPayload(row, resolvedUrl, fallbackReason);
+  const fallback = buildFallbackPayload(row, resolvedUrl, fallbackReason, fetchDetail);
   if (env.KV) {
     try {
       await env.KV.put(cacheKey, JSON.stringify(fallback), { expirationTtl: FALLBACK_KV_TTL_SECONDS });

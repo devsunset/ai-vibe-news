@@ -341,10 +341,7 @@ html[data-theme="dark"] .article-why { background: rgba(147, 180, 255, 0.09); }
   margin-top: 12px; flex-wrap: wrap;
 }
 .card-actions-left { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.card-btn,
-.article-more > summary,
-.detail-actions .vote-btn,
-.detail-actions .copy-link-btn {
+.card-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 4px;
   height: 30px; min-height: 30px; line-height: 1; padding: 0 11px;
   border: none; border-radius: 8px;
@@ -354,62 +351,36 @@ html[data-theme="dark"] .article-why { background: rgba(147, 180, 255, 0.09); }
   appearance: none; -webkit-appearance: none; cursor: pointer;
   transition: background-color 0.15s, color 0.15s;
 }
-html[data-theme="dark"] .card-btn,
-html[data-theme="dark"] .article-more > summary,
-html[data-theme="dark"] .detail-actions .vote-btn,
-html[data-theme="dark"] .detail-actions .copy-link-btn {
+html[data-theme="dark"] .card-btn {
   background: rgba(255, 255, 255, 0.08); color: var(--ink-soft);
 }
 /* 원문 보기 — 주 액션 느낌이 살짝 나도록 진한 글자 */
 .card-btn.article-origin { color: var(--ink); font-weight: 600; }
 html[data-theme="dark"] .card-btn.article-origin { color: var(--ink); }
 .card-btn:hover,
-.card-btn:focus-visible,
-.article-more > summary:hover,
-.article-more > summary:focus-visible,
-.detail-actions .vote-btn:hover,
-.detail-actions .vote-btn:focus-visible,
-.detail-actions .copy-link-btn:hover,
-.detail-actions .copy-link-btn:focus-visible {
+.card-btn:focus-visible {
   background: rgba(24, 24, 27, 0.1); color: var(--ink); text-decoration: none; outline: none;
 }
 html[data-theme="dark"] .card-btn:hover,
-html[data-theme="dark"] .card-btn:focus-visible,
-html[data-theme="dark"] .article-more > summary:hover,
-html[data-theme="dark"] .article-more > summary:focus-visible,
-html[data-theme="dark"] .detail-actions .vote-btn:hover,
-html[data-theme="dark"] .detail-actions .vote-btn:focus-visible,
-html[data-theme="dark"] .detail-actions .copy-link-btn:hover,
-html[data-theme="dark"] .detail-actions .copy-link-btn:focus-visible {
+html[data-theme="dark"] .card-btn:focus-visible {
   background: rgba(255, 255, 255, 0.14); color: var(--ink);
 }
 /* 활성 상태 — 북마크 저장됨 · 유용해요 투표됨 */
-.card-btn.is-active,
-.detail-actions .vote-btn.is-active {
+.card-btn.is-active {
   background: rgba(37, 99, 235, 0.12); color: var(--accent); font-weight: 600;
 }
-html[data-theme="dark"] .card-btn.is-active,
-html[data-theme="dark"] .detail-actions .vote-btn.is-active {
+html[data-theme="dark"] .card-btn.is-active {
   background: rgba(96, 165, 250, 0.18); color: var(--accent);
 }
-.article-more { margin: 0; display: flex; flex-wrap: wrap; align-items: center; }
-.article-more > summary {
-  list-style: none; gap: 4px;
-}
-.article-more > summary::-webkit-details-marker { display: none; }
-.article-more > summary::after { content: "+"; font-weight: 600; }
-.article-more[open] > summary::after { content: "−"; }
-.article-more[open] { flex: 1 0 100%; }
-/* 펼침 상태에서도 '더 보기 −' 는 첫 줄 오른쪽 기준선을 그대로 유지하고 상세 박스만 아래에 흐른다 */
-.article-more[open] > summary { position: absolute; top: 0; right: 0; margin: 0; }
-.article-more[open] .article-detail { margin-top: 0; flex: 1 1 100%; }
+/* 카드 본문 상세 — 접힘 없이 항상 노출 */
 .article-detail {
-  margin-top: 12px; padding: 14px 16px;
+  margin-top: 12px; padding: 12px 14px;
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  word-break: keep-all;
 }
 .detail-para { margin: 0 0 8px; font-size: 0.88rem; line-height: 1.62; color: var(--ink-soft); }
 .detail-para:last-child { margin-bottom: 0; }
-.detail-para strong { color: var(--ink); font-weight: 700; margin-right: 4px; }
+.detail-para strong { color: var(--ink); font-weight: 700; margin-right: 6px; }
 .snippets { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
 .snippet-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 0.82rem; }
 .snippet-code {
@@ -432,10 +403,7 @@ html[data-theme="dark"] .detail-actions .vote-btn.is-active {
 html[data-theme="dark"] .tag-btn { background: rgba(255, 255, 255, 0.07); }
 .tag-btn:hover { color: var(--ink); background: rgba(24, 24, 27, 0.09); }
 html[data-theme="dark"] .tag-btn:hover { color: var(--ink); background: rgba(255, 255, 255, 0.12); }
-.detail-actions {
-  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; padding-top: 10px;
-  border-top: 1px solid var(--border);
-}
+.detail-para strong { margin-right: 8px; }
 .empty-note { padding: 28px 0; color: var(--muted); font-size: 0.93rem; margin: 0; }
 .load-more-wrap { display: flex; justify-content: center; margin: 24px 0 0; }
 
@@ -660,7 +628,7 @@ html[data-theme="dark"] .modal-card { box-shadow: 0 16px 48px rgba(0, 0, 0, 0.6)
   .article-summary { font-size: 0.92rem; }
   .article-action { min-height: 40px; }
   /* 카드 액션 소프트 버튼은 모바일에서도 30px 동일 기준선 유지 */
-  .card-btn, .article-more > summary, .detail-actions .vote-btn, .detail-actions .copy-link-btn { height: 30px; min-height: 30px; padding: 0 11px; font-size: 0.8rem; }
+  .card-btn { height: 30px; min-height: 30px; padding: 0 11px; font-size: 0.8rem; }
   .btn { min-height: 40px; }
   .btn.small { min-height: 36px; }
   .tag-btn { min-height: 36px; }

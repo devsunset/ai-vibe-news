@@ -741,16 +741,6 @@ function buildSnippets(snippets) {
   return box;
 }
 
-function countSnippets(snippets) {
-  if (!snippets || typeof snippets !== "object") return 0;
-  let n = 0;
-  const keys = ["cli_commands", "packages", "urls", "repos", "config_snippets"];
-  for (let i = 0; i < keys.length; i++) {
-    if (Array.isArray(snippets[keys[i]])) n += snippets[keys[i]].length;
-  }
-  return n;
-}
-
 function buildRelated(related) {
   if (!Array.isArray(related) || !related.length) return null;
   const details = el("details", { class: "related" });
@@ -865,19 +855,18 @@ function createCard(card, options) {
     },
   });
 
-  // 접기/펼치기 상세: 바로 해볼 것 · 원문 제목 · 스니펫 · 관련 출처 · 태그 · 투표/복사
-  //  ('왜 중요할까'는 카드 본문에 항상 노출하므로 여기서는 제외한다)
-  const detailParts = [];
+  // 카드 본문 상세 — '더 보기' 접힘 없이 항상 노출: 바로 해볼 것 · 스니펫 · 원문 제목 · 관련 출처 · #태그
+  const bodyParts = [];
   if (summary.action_tip) {
-    detailParts.push(el("p", { class: "detail-para" }, [el("strong", { text: "바로 해볼 것" }), summary.action_tip]));
-  }
-  if (card.title_orig) {
-    detailParts.push(el("p", { class: "detail-para" }, [el("strong", { text: "원문 제목" }), card.title_orig]));
+    bodyParts.push(el("p", { class: "detail-para" }, [el("strong", { text: "바로 해볼 것" }), summary.action_tip]));
   }
   const snippets = buildSnippets(card.snippets);
-  if (snippets) detailParts.push(snippets);
+  if (snippets) bodyParts.push(snippets);
+  if (card.title_orig) {
+    bodyParts.push(el("p", { class: "detail-para" }, [el("strong", { text: "원문 제목" }), card.title_orig]));
+  }
   const related = buildRelated(card.related);
-  if (related) detailParts.push(related);
+  if (related) bodyParts.push(related);
 
   const tagList = Array.isArray(card.tags) ? card.tags.slice(0, 6) : [];
   if (tagList.length) {
@@ -897,23 +886,25 @@ function createCard(card, options) {
         })
       );
     }
-    detailParts.push(el("div", { class: "tags" }, tagButtons));
+    bodyParts.push(el("div", { class: "tags" }, tagButtons));
   }
+  const detailBox = bodyParts.length ? el("div", { class: "article-detail" }, bodyParts) : null;
 
-  const detailButtons = [];
+  // 카드 하단 액션 바 — 원문 보기 · 원문 번역(외국어만) · 북마크 · 유용해요 · 링크 복사 (모두 같은 30px 소프트 버튼)
+  const actionButtons = [originLink, translateBtn, bookmarkBtn];
   if (!options.hideVote && card.id) {
     const voteBtn = el("button", {
-      class: "article-action vote-btn",
+      class: "card-btn vote-btn",
       type: "button",
       text: "유용해요" + (card.votes ? " " + card.votes : ""),
       "aria-pressed": "false",
       onClick: () => handleVote(card, voteBtn),
     });
-    detailButtons.push(voteBtn);
+    actionButtons.push(voteBtn);
   }
-  detailButtons.push(
+  actionButtons.push(
     el("button", {
-      class: "article-action copy-link-btn",
+      class: "card-btn copy-link-btn",
       type: "button",
       text: "링크 복사",
       onClick: async () => {
@@ -930,19 +921,9 @@ function createCard(card, options) {
       },
     })
   );
-  detailParts.push(el("div", { class: "detail-actions" }, detailButtons));
-
-  const snippetCount = countSnippets(card.snippets);
-  const detailsLabel = snippetCount ? "명령어·링크 " + snippetCount + "개" : "더 보기";
-  const moreBox = el("details", { class: "article-more" }, [
-    el("summary", { text: detailsLabel }),
-    el("div", { class: "article-detail" }, detailParts),
-  ]);
-
-  // 카드 하단 액션: 좌측 그룹(원문 보기 · 원문 번역 · 북마크) + 우측(더 보기) — 같은 32px 기준선으로 정렬
-  const actionsLeft = el("div", { class: "card-actions-left" }, [originLink, translateBtn, bookmarkBtn]);
-  const foot = el("div", { class: "card-actions" }, [actionsLeft, moreBox]);
-  const children = [meta, title, summaryList, whyBox, foot];
+  const actionsLeft = el("div", { class: "card-actions-left" }, actionButtons);
+  const foot = el("div", { class: "card-actions" }, [actionsLeft]);
+  const children = [meta, title, summaryList, whyBox, detailBox, foot];
   return el("article", { class: "article-item" }, children);
 }
 
