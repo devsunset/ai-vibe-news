@@ -793,6 +793,15 @@ function createCard(card, options) {
       ? el("p", { class: "article-orig-title", text: "[원문제목] " + origTitleText })
       : null;
 
+  // 3-1) 원문 보기 ↗ — 원문제목 바로 옆에 나란히 (원문제목이 생략되는 한국어 기사에서도 제목 아래에 표시)
+  const originLink = href
+    ? el("a", { class: "card-btn article-origin", href, target: "_blank", rel: "noopener noreferrer", text: "원문 보기 ↗" })
+    : null;
+  const origRowChildren = [];
+  if (origTitle) origRowChildren.push(origTitle);
+  if (originLink) origRowChildren.push(originLink);
+  const origRow = origRowChildren.length ? el("div", { class: "article-orig-row" }, origRowChildren) : null;
+
   // 4) 핵심 한줄 요약 (기존 '왜 중요할까' 라벨 → '핵심 한줄 요약') — 원문 제목 바로 아래 강조 줄
   const keyLine = summary.why_it_matters
     ? el("div", { class: "article-why" }, [
@@ -817,10 +826,7 @@ function createCard(card, options) {
       ])
     : null;
 
-  // 원문 링크 · 북마크 · 유용해요 · 링크 복사
-  const originLink = href
-    ? el("a", { class: "card-btn article-origin", href, target: "_blank", rel: "noopener noreferrer", text: "원문 보기 ↗" })
-    : null;
+  // 북마크 · 유용해요 · 링크 복사
   const initiallySaved = isBookmarked(card.id);
   const bookmarkBtn = el("button", {
     class: "card-btn article-bookmark" + (initiallySaved ? " is-active" : ""),
@@ -879,8 +885,8 @@ function createCard(card, options) {
   if (related) extraParts.push(related);
   const extraBox = extraParts.length ? el("div", { class: "article-detail" }, extraParts) : null;
 
-  // 카드 하단 액션 바 — 원문 보기 · 북마크 · 유용해요 · 링크 복사 (모두 같은 30px 소프트 버튼)
-  const actionButtons = [originLink, bookmarkBtn];
+  // 카드 하단 액션 바 — 북마크 · 유용해요 · 링크 복사 (원문 보기는 원문제목 줄로 이동 · 모두 같은 30px 소프트 버튼)
+  const actionButtons = [bookmarkBtn];
   if (!options.hideVote && card.id) {
     const voteBtn = el("button", {
       class: "card-btn vote-btn",
@@ -912,8 +918,8 @@ function createCard(card, options) {
   );
   const actionsLeft = el("div", { class: "card-actions-left" }, actionButtons);
   const foot = el("div", { class: "card-actions" }, [actionsLeft]);
-  // 카드 위→아래: 메타 → 제목 → 원문 제목 → 핵심 한줄 요약 → 3줄 요약 → 바로 해볼 것 → #태그 → (참고 정보) → 액션 바
-  const children = [meta, title, origTitle, keyLine, summaryBox, actionTipBox, tagsBox, extraBox, foot];
+  // 카드 위→아래: 메타 → 제목 → 원문제목(+원문 보기) → 핵심 한줄 요약 → 3줄 요약 → 바로 해볼 것 → #태그 → (참고 정보) → 액션 바
+  const children = [meta, title, origRow, keyLine, summaryBox, actionTipBox, tagsBox, extraBox, foot];
   return el("article", { class: "article-item" }, children);
 }
 

@@ -309,9 +309,13 @@ html[data-theme="dark"] .date-popover { box-shadow: 0 12px 32px rgba(0, 0, 0, 0.
 .article-title { margin: 7px 0 0; font-size: 1.24rem; font-weight: 700; line-height: 1.4; letter-spacing: -0.02em; }
 .article-title a { color: var(--ink); }
 .article-title a:hover { color: var(--accent); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
-/* 원문 제목 — 한국어 제목 바로 밑 작고 은은한 서브텍스트 */
+/* 원문 제목 + 원문 보기 링크 한 줄 — 한국어 제목 바로 밑 작고 은은한 서브텍스트와 소프트 버튼 */
+.article-orig-row {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px;
+  margin-top: 4px;
+}
 .article-orig-title {
-  margin: 4px 0 0; font-size: 0.8rem; line-height: 1.45; color: var(--muted);
+  margin: 0; font-size: 0.8rem; line-height: 1.45; color: var(--muted);
   word-break: keep-all;
 }
 /* 3줄 요약 · 바로 해볼 것 소제목 라벨 */
@@ -367,8 +371,11 @@ html[data-theme="dark"] .article-why { background: rgba(147, 180, 255, 0.09); }
 html[data-theme="dark"] .card-btn {
   background: rgba(255, 255, 255, 0.08); color: var(--ink-soft);
 }
-/* 원문 보기 — 주 액션 느낌이 살짝 나도록 진한 글자 */
-.card-btn.article-origin { color: var(--ink); font-weight: 600; }
+/* 원문 보기 — 원문제목 옆에 나란히 놓이는 작은 소프트 버튼 (진한 글자) */
+.card-btn.article-origin {
+  height: 26px; min-height: 26px; padding: 0 9px;
+  font-size: 0.75rem; font-weight: 600; color: var(--ink);
+}
 html[data-theme="dark"] .card-btn.article-origin { color: var(--ink); }
 .card-btn:hover,
 .card-btn:focus-visible {
