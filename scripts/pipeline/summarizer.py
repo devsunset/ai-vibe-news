@@ -1,6 +1,6 @@
 """Agent 3 — Analyst & Hype Filter (멀티 LLM 폴백 + 엄격 스키마 검증).
 
-폴백 체인: ① Gemini 2.5 Flash → ② Groq Llama-3.3-70B → ③ GitHub Models
+폴백 체인: ① Gemini 2.5 Flash → ② Groq (기본 openai/gpt-oss-120b) → ③ GitHub Models
   - 모든 키가 없거나 전부 실패하면 summary_status='pending' 로 안전 저장하고
     다음 배치에서 재처리한다(파이프라인은 절대 멈추지 않는다).
   - 응답은 Pydantic 으로 엄격 검증한다(pydantic 미설치 환경에서는 동등한 수동 검증).
@@ -410,7 +410,7 @@ class Summarizer:
         if groq_key:
             providers.append(OpenAICompatProvider(
                 client, "groq", "https://api.groq.com/openai/v1/chat/completions", groq_key,
-                os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile"),
+                os.getenv("GROQ_MODEL", "openai/gpt-oss-120b"),
             ))
         github_token = os.getenv("GITHUB_MODELS_TOKEN", os.getenv("GITHUB_TOKEN", "")).strip()
         if github_token:

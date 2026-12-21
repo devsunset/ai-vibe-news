@@ -94,7 +94,7 @@ export async function vectorSearch(env, q, opts = {}) {
   try {
     const embedded = await embedQuery(env, q);
     const filter = buildVectorFilter(opts.category, opts.fromTs, opts.toTs);
-    const queryOptions = { topK: opts.limit || VECTOR_LIMIT, returnMetadata: false };
+    const queryOptions = { topK: opts.limit || VECTOR_LIMIT, returnMetadata: "none" };
     if (filter) queryOptions.filter = filter;
     const res = await env.VECTORIZE.query(embedded.vector, queryOptions);
     const ids = (res.matches || []).map((match) => match.id);
