@@ -16,6 +16,7 @@ import os
 import re
 from dataclasses import dataclass, field
 from typing import Any
+from urllib.parse import urlparse
 
 from pipeline.extractor import wrap_untrusted
 
@@ -31,8 +32,8 @@ except ImportError:  # pragma: no cover
     HAS_PYDANTIC = False
     BaseModel = object  # type: ignore
 
-CATEGORIES = ("llm", "opensource", "coding", "agent", "infra", "local", "security", "cases")
-# 8종 카테고리 통합 매핑: 과거 4~5종(models/tools/mcp 등)이나 별칭이 들어와도 안전하게 정규화한다.
+CATEGORIES = ("llm", "opensource", "coding", "agent", "infra", "local", "security", "cases", "youtube")
+# 9종 카테고리 통합 매핑: 과거 4~5종(models/tools/mcp 등)이나 별칭이 들어와도 안전하게 정규화한다.
 CATEGORY_ALIASES = {
     "models": "llm", "model": "llm",
     "tools": "coding", "tool": "coding", "ide": "coding", "devtools": "coding",
@@ -43,16 +44,32 @@ CATEGORY_ALIASES = {
     "local-ai": "local", "local_ai": "local", "localai": "local", "hardware": "local",
     "regulation": "security",
     "use-cases": "cases", "usecases": "cases", "use_cases": "cases", "case": "cases",
+    "유튜브": "youtube", "yt": "youtube",
 }
 DIFFICULTIES = ("입문", "실전", "심화")
 PRICING_TIERS = ("free", "freemium", "paid")
 
 
 def normalize_category(value: Any, default: str = "cases") -> str:
-    """과거 models/tools/mcp 등을 포함한 임의의 카테고리를 8종 카테고리로 정규화한다."""
+    """과거 models/tools/mcp 등을 포함한 임의의 카테고리를 9종 카테고리로 정규화한다."""
     v = str(value or "").strip().lower()
     v = CATEGORY_ALIASES.get(v, v)
     return v if v in CATEGORIES else default
+
+
+def is_youtube_item(category_hint: Any = "", url: Any = "", source_name: Any = "") -> bool:
+    """유튜브 소스/유튜브 카테고리 힌트인지 판별한다(항목 category 를 youtube 로 고정하는 근거)."""
+    raw = str(category_hint or "").strip().lower()
+    if raw == "youtube" or CATEGORY_ALIASES.get(raw) == "youtube":
+        return True
+    try:
+        host = (urlparse(str(url or "")).hostname or "").lower()
+    except ValueError:
+        host = ""
+    if host in ("youtube.com", "youtu.be") or host.endswith(".youtube.com"):
+        return True
+    name = str(source_name or "").lower()
+    return "youtube" in name or "유튜브" in name
 
 
 BATCH_SIZE = 8
@@ -76,9 +93,11 @@ SYSTEM_PROMPT = """\
   summary_3lines: [string, string, string] 정확히 3줄
   why_it_matters: string (실무/바이브 코딩 관점 의미, 2문장 이내)
   action_tip: string (오늘 바로 해볼 구체적 행동 1가지)
-  category: "llm" | "opensource" | "coding" | "agent" | "infra" | "local" | "security" | "cases"
+  category: "llm" | "opensource" | "coding" | "agent" | "infra" | "local" | "security" | "cases" | "youtube"
     (llm=LLM·신규모델, opensource=오픈소스·논문, coding=코딩도구·IDE, agent=에이전트·MCP,
-     infra=인프라·호스팅, local=로컬AI·하드웨어, security=보안·규제, cases=활용·사례)
+     infra=인프라·호스팅, local=로컬AI·하드웨어, security=보안·규제, cases=활용·사례,
+     youtube=유튜브 영상·쇼츠 — source 가 YouTube 이거나 category_hint 가 "youtube" 인 항목은
+     내용과 무관하게 category 를 반드시 "youtube" 로 유지한다)
   difficulty: "입문" | "실전" | "심화"
   tags: string[] (1~5개, '#' 없이)
   utility_score: integer 1~10 (실무 적용 가치)
@@ -480,11 +499,12 @@ class Summarizer:
         반환: idx → 요약 dict. '_status' 키('done'|'pending')를 포함한다.
         """
         results: dict[int, dict[str, Any]] = {}
-        article_inputs = [
-            ArticleInput(idx=i, source_name=sn, title=t, url=u, published_at=pt, content=c,
-                         category_hint=normalize_category(cat))
-            for (i, sn, t, u, pt, c, cat) in entries
-        ]
+        article_inputs = []
+        for (i, sn, t, u, pt, c, cat) in entries:
+            # 유튜브 소스/카테고리 힌트 항목은 LLM 분류와 무관하게 youtube 로 고정한다.
+            hint = "youtube" if is_youtube_item(cat, u, sn) else normalize_category(cat)
+            article_inputs.append(ArticleInput(idx=i, source_name=sn, title=t, url=u, published_at=pt,
+                                               content=c, category_hint=hint))
         if not self.has_provider:
             for ai in article_inputs:
                 fb = fallback_summary(ai)
@@ -497,6 +517,8 @@ class Summarizer:
             for ai in batch:
                 if ai.idx in by_idx:
                     summary = by_idx[ai.idx]
+                    if ai.category_hint == "youtube":
+                        summary["category"] = "youtube"
                     summary["_status"] = "done"
                     results[ai.idx] = summary
                 else:

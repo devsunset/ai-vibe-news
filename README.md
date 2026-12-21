@@ -2,7 +2,7 @@
 
 **월 유지비 0원(Always Free) 풀스택 AI·바이브 코딩 데일리 뉴스 큐레이션 플랫폼**
 
-GitHub Actions 가 하루 4회(KST 07·12·18·23시) **49개 활성 수집 소스**(OpenAI·Anthropic·Google·Meta·xAI·Mistral·DeepSeek 등 메이저 AI 공식 채널 + 국내 IT·AI 미디어 + 개발자 도구·커뮤니티)를 수집해
+GitHub Actions 가 하루 4회(KST 07·12·18·23시) **83개 활성 수집 소스**(OpenAI·Anthropic·Google·Meta·xAI·Mistral·DeepSeek 등 메이저 AI 공식 채널 + 국내 IT·AI 미디어 + 개발자 도구·커뮤니티 + 국내 AI·바이브코딩 YouTube 채널 34곳)를 수집해
 한국어 3줄 요약·실용/과장 지수·CLI/코드 스니펫을 만들고, Cloudflare 의 엣지 스택
 (Pages Functions · D1 · KV · Vectorize · Workers AI · R2) 으로 **Git 커밋 없이 직접 적재**한다.
 
@@ -17,20 +17,21 @@ GitHub Actions (크롤링 · 4단 에이전트 · 임베딩) ──► Cloudflar
 
 | 기능 | 설명 |
 | --- | --- |
-| 📰 **오늘의 뉴스** | 크롤링 기사 중심 메인 화면 — 상단 필터 딱 2줄: 카테고리 1줄 가로 스와이프 밑줄 탭 **8종**(`llm` LLM·신규모델 / `opensource` 오픈소스·논문 / `coding` 코딩도구·IDE / `agent` 에이전트·MCP / `infra` 인프라·호스팅 / `local` 로컬AI·하드웨어 / `security` 보안·규제 / `cases` 활용·사례 + 전체)과 **커스텀 달력 팝오버**(월 이동, 오늘·어제·전체 보기 빠른 선택, 기사가 있는 날 점 표시·건수 툴팁, KST 기준) × **정렬**(최신순·인기순), 첫 페이지 40건(최대 100) + 커서 기반 무한 스크롤 |
+| 📰 **오늘의 뉴스** | 크롤링 기사 중심 메인 화면 — 상단 필터 딱 2줄: 카테고리 1줄 가로 스와이프 밑줄 탭 **9종**(`llm` LLM·신규모델 / `opensource` 오픈소스·논문 / `coding` 코딩도구·IDE / `agent` 에이전트·MCP / `infra` 인프라·호스팅 / `local` 로컬AI·하드웨어 / `security` 보안·규제 / `cases` 활용·사례 / `youtube` 유튜브 + 전체)과 **커스텀 달력 팝오버**(월 이동, 오늘·어제·전체 보기 빠른 선택, 기사가 있는 날 점 표시·건수 툴팁, KST 기준) × **정렬**(최신순·인기순), 첫 페이지 40건(최대 100) + 커서 기반 무한 스크롤 |
 | 🔎 **하이브리드 검색** | D1 FTS5(BM25) top15 + Vectorize 시맨틱 top15 → RRF 병합 |
 | 👤 **회원가입 · 로그인** | 이메일/비밀번호 계정(`users` 테이블, `role` = `user`/`admin`), PBKDF2-SHA256 해시, HMAC-SHA256 서명 세션 쿠키(`aivn_session`, HttpOnly·Secure·SameSite=Lax·7일) |
-| 🔖 **북마크 & 내 메모** | 비로그인 시 localStorage 저장 + JSON 내보내기/가져오기. **로그인 시 D1 클라우드 북마크(`user_bookmarks`)로 자동 병합·동기화** — 로그인 상태의 저장·삭제는 즉시 서버 반영, 로그아웃 시 로컬 상태 초기화. **북마크 화면에도 필터 2줄**: 8종 카테고리 밑줄 탭(건수 표시) + 커스텀 달력 팝오버(기본 **전체 보기**, 날짜 선택 시 해당 날짜 북마크만) + 정렬(최신순·인기순)으로 즉시 필터링되고 삭제·추가 시에도 현재 필터·건수가 바로 갱신된다 |
+| 🔖 **북마크 & 내 메모** | 비로그인 시 localStorage 저장 + JSON 내보내기/가져오기. **로그인 시 D1 클라우드 북마크(`user_bookmarks`)로 자동 병합·동기화** — 로그인 상태의 저장·삭제는 즉시 서버 반영, 로그아웃 시 로컬 상태 초기화. **북마크 화면에도 필터 2줄**: 9종 카테고리 밑줄 탭(건수 표시) + 커스텀 달력 팝오버(기본 **전체 보기**, 날짜 선택 시 해당 날짜 북마크만) + 정렬(최신순·인기순)으로 즉시 필터링되고 삭제·추가 시에도 현재 필터·건수가 바로 갱신된다 |
 | 🛡 **관리자 상태 모니터링** | `role = 'admin'` 계정으로 로그인했을 때만 상단 메뉴에 **`상태`** 탭이 나타나 `#/status`(또는 `#/admin`)에서 소스별 Circuit 상태·마지막 배치·기사 수를 표시(`/api/admin/status`). 비로그인·일반 사용자는 메뉴가 보이지 않고 경로 접근 시 `#/feed`로 이동 |
 | 🔔 **텔레그램 알림** | 90점+ 속보·크롤러 장애 텔레그램 경보 (Web Push는 2026-12-21 제거) |
 | 🧩 **과장(Hype) 필터** | 실용 지수(1~10) vs 과장 지수(1~10), 무료/무료 티어/유료 배지, 난이도 배지 |
 | 🛠 **원클릭 스니펫** | 본문에서 검증된 CLI 명령·패키지·GitHub 저장소·MCP 설정 JSON 복사 |
 
-### 수집 소스 (49개 활성 / 52개 정의)
+### 수집 소스 (83개 활성 / 86개 정의)
 
 - **메이저 AI 공식 채널**: OpenAI, Google AI·DeepMind·Google Developers, Meta AI, xAI·DeepSeek·Anthropic(Google News 경유), Mistral AI, Hugging Face Blog·Daily Papers·Trending Models, AWS ML Blog
 - **국내 IT·AI 미디어**: 요즘IT, 카카오 테크, 토스 테크, Geek News, AI Times, Google News 국내 바이브 코딩·로컬·보안
 - **개발자 도구·커뮤니티**: Cursor Changelog, Ollama Blog, GitHub Blog·Trending, Cloudflare Blog, Vercel Blog, Supabase Blog, VS Code Blog, LangChain Blog, Simon Willison, Latent Space, Hacker News(AI, MCP, LLM, Vibecoding), Reddit(LocalLLaMA, ClaudeAI, Vibecoding), GitHub Releases(OpenAI Codex, Claude Code, Gemini CLI, Ollama, llama.cpp, OpenHands, Cline, vLLM, MCP Servers), TechCrunch·The Verge·Ars Technica AI, arXiv cs.AI
+- **국내 AI·바이브코딩 YouTube 채널 (34곳 · 공식 채널 RSS)**: 조코딩, 테디노트, 노마드 코더, 바이브랩스, 낭만빌더 김스듴, 오웬 | 게으른 빌더, 찐AI, 실밸개발자, Repocast, 한국인공지능아카데미, AI 겸임교수 이종범, 나교장의 AI사장학교, 2분코딩, 파파팟 AI, 코드팩토리, 이동훈의 루트AI, AI싱크클럽, 짐코딩, 나도코딩, NAVER D2, SKplanet Tacademy, ZeroCho TV, 얄팍한 코딩사전, 코딩앙마 + 추가 조사 10곳(CONNECT AI LAB, AgentOS, 김플립 - LLM 코딩, 신영선의 AI탐구, 헤이제임스, 시민개발자 구씨, 편집자P, 코드깎는노인, 메타코드M, 빵형의 개발도상국). YouTube 카테고리(`youtube`)로 고정 수집되고, `/shorts/` 영상은 제목 앞 `[쇼츠]` 힌트가 붙으며, 종합 코딩 채널은 `keyword_filter`(AI·LLM·바이브·GPT·Claude·Gemini·Cursor·Codex·MCP·에이전트·자동화 등)로 비-AI 영상을 걸러낸다
 
 ## 2. 프로덕션 하드닝 (코드 반영 위치)
 
@@ -61,7 +62,7 @@ ai-vibe-news/
 ├── scripts/
 │   ├── main.py                             # 파이프라인 엔트리 (--dry-run)
 │   ├── requirements.txt
-│   ├── config/sources.yaml                 # 49개 활성(52개 정의 중 3개 비활성) 공식 API/RSS/Atom 소스
+│   ├── config/sources.yaml                 # 83개 활성(86개 정의 중 3개 비활성) 공식 API/RSS/Atom 소스 (YouTube 34 포함)
 │   ├── fetchers/                           # base · rss · hn(Algolia) · hf · github
 │   ├── pipeline/
 │   │   ├── circuit_breaker.py              # ⑦ 소스 격리(OPEN/HALF_OPEN/CLOSED)
@@ -210,7 +211,7 @@ npx wrangler pages secret put VOTE_SALT --project-name ai-vibe-news
 1. `main` 브랜치에 push → Cloudflare Pages 가 `public/` + `functions/` 배포.
 2. GitHub Actions 에서 `crawl-and-build` 를 `Run workflow` (또는 07시 첫 cron 대기).
 3. 확인:
-   - `https://ai-vibe-news.pages.dev/` — 오늘의 뉴스(8종 카테고리·달력 팝오버·정렬)
+   - `https://ai-vibe-news.pages.dev/` — 오늘의 뉴스(9종 카테고리·달력 팝오버·정렬)
    - `https://ai-vibe-news.pages.dev/#/bookmarks` — 북마크(카테고리·날짜·정렬 필터)
    - `https://ai-vibe-news.pages.dev/api/health` — 공개 최소 상태 `{ status, turnstile_site_key }`
    - `https://ai-vibe-news.pages.dev/api/news?limit=5`
@@ -222,7 +223,7 @@ npx wrangler pages secret put VOTE_SALT --project-name ai-vibe-news
 
 | 메서드 | 경로 | 설명 |
 | --- | --- | --- |
-| GET | `/api/news?category=&sort=latest\|trending\|score&cursor=&limit=&tag=&source=&tier=` | 피드(기본 정렬 `latest`, 필터 없는 첫 페이지는 KV 핫캐시). 카테고리 8종: `llm`·`opensource`·`coding`·`agent`·`infra`·`local`·`security`·`cases` |
+| GET | `/api/news?category=&sort=latest\|trending\|score&cursor=&limit=&tag=&source=&tier=` | 피드(기본 정렬 `latest`, 필터 없는 첫 페이지는 KV 핫캐시). 카테고리 9종: `llm`·`opensource`·`coding`·`agent`·`infra`·`local`·`security`·`cases`·`youtube` |
 | GET | `/api/dates` (`/api/news?dates=1`) | KST 날짜별·카테고리별 기사 건수 인덱스 (달력 팝오버용) |
 | GET | `/api/search?q=&category=&from=&to=&limit=` | FTS5 + Vectorize 하이브리드 RRF 검색 |
 | POST | `/api/vote` | `{article_id, turnstile_token}` — Turnstile 필수, IP 해시 원장 중복 방지 |

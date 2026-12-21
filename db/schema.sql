@@ -1,5 +1,6 @@
 -- =====================================================================
 -- ai-vibe-news v3.1 Hardened — Cloudflare D1 (SQLite) schema
+-- 카테고리 9종: llm, opensource, coding, agent, infra, local, security, cases, youtube
 -- ---------------------------------------------------------------------
 -- 설계 원칙 (v3.1 하드닝):
 --   * articles.views 컬럼 없음: 조회수는 DB에 쓰지 않는다(Cloudflare Web
@@ -28,7 +29,7 @@ CREATE TABLE IF NOT EXISTS articles (
   title_orig             TEXT NOT NULL,
   summary_json           TEXT NOT NULL,                -- {summary_3lines, why_it_matters, action_tip}
   category               TEXT NOT NULL DEFAULT 'cases'
-                         CHECK (category IN ('llm', 'opensource', 'coding', 'agent', 'infra', 'local', 'security', 'cases')),
+                         CHECK (category IN ('llm', 'opensource', 'coding', 'agent', 'infra', 'local', 'security', 'cases', 'youtube')),
   difficulty             TEXT NOT NULL DEFAULT '실전'
                          CHECK (difficulty IN ('입문', '실전', '심화')),
   tags_json              TEXT NOT NULL DEFAULT '[]',

@@ -1,6 +1,6 @@
 // API 클라이언트 — JSON 페치 + 메모리 캐시
 
-// 8종 카테고리 (표시 순서 = 탭 순서)
+// 9종 카테고리 (표시 순서 = 탭 순서)
 export const CATEGORY_LABELS = {
   llm: "LLM·신규모델",
   opensource: "오픈소스·논문",
@@ -10,9 +10,10 @@ export const CATEGORY_LABELS = {
   local: "로컬AI·하드웨어",
   security: "보안·규제",
   cases: "활용·사례",
+  youtube: "유튜브",
 };
 
-// 과거 4~5종 카테고리 및 별칭 → 8종 키 매핑
+// 과거 4~5종 카테고리 및 별칭 → 9종 키 매핑
 export const CATEGORY_ALIASES = {
   models: "llm",
   model: "llm",
@@ -39,9 +40,11 @@ export const CATEGORY_ALIASES = {
   usecases: "cases",
   use_cases: "cases",
   case: "cases",
+  "유튜브": "youtube",
+  "yt": "youtube",
 };
 
-// 임의의 카테고리 문자열을 8종 키로 정규화한다. 모르는 값이면 fallback(기본 "")을 돌려준다.
+// 임의의 카테고리 문자열을 9종 키로 정규화한다. 모르는 값이면 fallback(기본 "")을 돌려준다.
 export function normalizeCategoryKey(raw, fallback) {
   const value = String(raw || "").trim().toLowerCase();
   const mapped = CATEGORY_ALIASES[value] || value;

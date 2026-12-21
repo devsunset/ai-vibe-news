@@ -204,7 +204,7 @@ function normalizeCategoryCounts(raw) {
   for (let i = 0; i < keys.length; i++) categories[keys[i]] = 0;
   const src = raw || {};
   // 과거 캐시(dates_index)의 models/tools/mcp 등 옛 카테고리 건수도
-  // 별칭 표를 거쳐 8종 버킷(llm/coding/agent …)으로 합산한다.
+  // 별칭 표를 거쳐 9종 버킷(llm/coding/agent …/youtube)으로 합산한다.
   const srcKeys = Object.keys(src);
   for (let i = 0; i < srcKeys.length; i++) {
     const key = normalizeCategoryKey(srcKeys[i], "");
@@ -839,11 +839,11 @@ function createCard(card, options) {
   if (origTitle) origRowChildren.push(origTitle);
   const origRow = origRowChildren.length ? el("div", { class: "article-orig-row" }, origRowChildren) : null;
 
-  // 4) 핵심 한줄 요약 (기존 '왜 중요할까' 라벨 → '핵심 한줄 요약') — 원문 제목 줄 아래 강조 줄
+  // 4) 핵심 한줄 요약 (기존 '왜 중요할까' 라벨 → '핵심 한줄 요약') — 소제목 한 줄 + 아래 본문 줄
   const keyLine = summary.why_it_matters
     ? el("div", { class: "article-why" }, [
         el("strong", { class: "article-why-label", text: "핵심 한줄 요약" }),
-        el("span", { class: "article-why-text", text: summary.why_it_matters }),
+        el("p", { class: "article-why-text", text: summary.why_it_matters }),
       ])
     : null;
 

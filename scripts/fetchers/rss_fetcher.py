@@ -16,9 +16,17 @@ from .base import (
     clean_text,
     conditional_headers,
     is_safe_public_url,
+    matches_keyword_filter,
     strip_html,
     to_iso8601,
 )
+
+YOUTUBE_RETRY_STATUSES = (429, 500, 502, 503, 504)
+
+
+def _is_youtube_source(source: dict[str, Any]) -> bool:
+    url = str(source.get("url") or "")
+    return source.get("category") == "youtube" or "youtube.com/feeds/videos.xml" in url
 
 
 def _parse_feed(content: bytes) -> Any:
@@ -60,10 +68,27 @@ async def fetch(source: dict[str, Any], client: Any, etag_store: ETagStore | Non
     etag_entry = etag_store.get(url) if etag_store else {}
     headers.update(conditional_headers(etag_entry))
 
-    try:
-        resp = await client.get(url, headers=headers, follow_redirects=True)
-    except Exception as exc:  # httpx.TimeoutException, ConnectError 등
-        raise FetchError(f"{source.get('id')}: 요청 실패 ({type(exc).__name__}: {exc})") from exc
+    youtube = _is_youtube_source(source)
+    keyword_filter = source.get("keyword_filter") or []
+    # YouTube RSS 는 짧은 간격의 요청에 503 을 간헐적으로 돌려준다 → 유튜브 소스만 2회까지 재시도.
+    attempts = 3 if youtube else 1
+    resp = None
+    last_exc: Exception | None = None
+    for attempt in range(attempts):
+        try:
+            resp = await client.get(url, headers=headers, follow_redirects=True)
+        except Exception as exc:  # httpx.TimeoutException, ConnectError 등
+            last_exc = exc
+            if attempt < attempts - 1:
+                await asyncio.sleep(1.0 * (attempt + 1))
+                continue
+            raise FetchError(f"{source.get('id')}: 요청 실패 ({type(exc).__name__}: {exc})") from exc
+        if youtube and resp.status_code in YOUTUBE_RETRY_STATUSES and attempt < attempts - 1:
+            await asyncio.sleep(1.0 * (attempt + 1))
+            continue
+        break
+    if resp is None:  # pragma: no cover - 방어적 처리
+        raise FetchError(f"{source.get('id')}: 요청 실패 ({last_exc})")
 
     etag = resp.headers.get("etag")
     last_modified = resp.headers.get("last-modified")
@@ -82,7 +107,8 @@ async def fetch(source: dict[str, Any], client: Any, etag_store: ETagStore | Non
 
     items: list[RawItem] = []
     for entry in entries[:max_items]:
-        title = clean_text(entry.get("title"), 220)
+        raw_title = clean_text(entry.get("title"), 220)
+        title = raw_title
         link = _entry_link(entry)
         if not title or not link:
             continue
@@ -90,14 +116,25 @@ async def fetch(source: dict[str, Any], client: Any, etag_store: ETagStore | Non
             continue
         summary_raw = entry.get("summary") or entry.get("description") or ""
         excerpt = strip_html(summary_raw, max_len=600)
-        # 본문이 피드에 포함된 경우(content:encoded) 메모리에서만 보관
-        content_html = ""
-        if entry.get("content"):
-            try:
-                content_html = " ".join(part.get("value", "") for part in entry.get("content") if isinstance(part, dict))
-            except (TypeError, AttributeError):
-                content_html = ""
-        content = strip_html(content_html, max_len=6000) if content_html else ""
+        is_short = False
+        if youtube:
+            # YouTube 영상 페이지 HTML 은 본문 추출에 부적합 → RSS 설명(디스크립션)을 메모리 본문으로 쓴다.
+            content = strip_html(summary_raw, max_len=6000)
+            is_short = "/shorts/" in link
+            if is_short and not title.startswith("[쇼츠]"):
+                title = "[쇼츠] " + title
+        else:
+            # 본문이 피드에 포함된 경우(content:encoded) 메모리에서만 보관
+            content_html = ""
+            if entry.get("content"):
+                try:
+                    content_html = " ".join(part.get("value", "") for part in entry.get("content") if isinstance(part, dict))
+                except (TypeError, AttributeError):
+                    content_html = ""
+            content = strip_html(content_html, max_len=6000) if content_html else ""
+        # AI 관련성 필터(선택): 종합 코딩 채널의 비-AI 영상이 섞이지 않도록 제목·설명에서 키워드 검사
+        if keyword_filter and not matches_keyword_filter(f"{raw_title} {excerpt}", keyword_filter):
+            continue
         items.append(
             RawItem(
                 source_id=source["id"],
@@ -111,7 +148,7 @@ async def fetch(source: dict[str, Any], client: Any, etag_store: ETagStore | Non
                 published_at=_entry_published(entry),
                 excerpt=excerpt,
                 content=content,
-                extra={"feed_id": str(entry.get("id", ""))[:240]},
+                extra={"feed_id": str(entry.get("id", ""))[:240], "is_short": is_short},
             )
         )
     return FetchResult(items=items, http_status=resp.status_code, etag=etag, last_modified=last_modified)

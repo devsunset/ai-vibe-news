@@ -343,11 +343,12 @@ html[data-theme="dark"] .date-popover { box-shadow: 0 12px 32px rgba(0, 0, 0, 0.
   word-break: keep-all;
 }
 html[data-theme="dark"] .article-why { background: rgba(147, 180, 255, 0.09); }
+/* 소제목은 단독 줄(위), 본문은 줄바꿈한 다음 줄(아래) — 3줄 요약·바로 해볼 것 라벨과 같은 결 */
 .article-why-label {
-  margin-right: 8px; font-size: 0.82rem; font-weight: 700; color: var(--ink);
-  white-space: nowrap;
+  display: block; margin: 0 0 4px; font-size: 0.8rem; font-weight: 700; color: var(--ink);
+  line-height: 1.4; letter-spacing: -0.01em;
 }
-.article-why-text { color: var(--ink-soft); }
+.article-why-text { display: block; margin: 0; color: var(--ink-soft); }
 /* 카드 내부(스니펫 복사 등) 텍스트형 보조 버튼 — 카드 액션 소프트 버튼과 별개 */
 .article-action {
   appearance: none; -webkit-appearance: none;

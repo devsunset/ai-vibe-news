@@ -133,7 +133,7 @@
 
 | 테이블 | 역할 | 주요 컬럼 |
 | --- | --- | --- |
-| `articles` | 기사 카드 | `id`, `url_hash` UNIQUE, `cluster_id`, `title_ko/orig`, `summary_json`, `category`(llm/opensource/coding/agent/infra/local/security/cases 8종 — 과거 models→llm, tools→coding, mcp→agent 로 정규화), `difficulty`, `tags_json`, `source_*`, `url` UNIQUE, `related_urls_json`, `score`, `votes`, `published_at`, `summary_status`(done/pending/fallback), `utility_score`, `hype_score`, `pricing_tier`, `is_breaking`, `extracted_snippets_json`, `week_key`, `embedding_status` — **views 없음** |
+| `articles` | 기사 카드 | `id`, `url_hash` UNIQUE, `cluster_id`, `title_ko/orig`, `summary_json`, `category`(llm/opensource/coding/agent/infra/local/security/cases/youtube 9종 — 과거 models→llm, tools→coding, mcp→agent 로 정규화, YouTube 소스는 항상 youtube 로 고정), `difficulty`, `tags_json`, `source_*`, `url` UNIQUE, `related_urls_json`, `score`, `votes`, `published_at`, `summary_status`(done/pending/fallback), `utility_score`, `hype_score`, `pricing_tier`, `is_breaking`, `extracted_snippets_json`, `week_key`, `embedding_status` — **views 없음** |
 | `articles_fts` | FTS5 external content | `title_ko, title_orig, summary_json, tags_json`, `content='articles'`, `content_rowid='rowid'`, `unicode61 remove_diacritics 2` |
 | `source_health` | Circuit Breaker | `source_id` PK, `circuit_state`(CLOSED/OPEN/HALF_OPEN), `consecutive_failures`, `opened_at`, `last_*`, `total_*` |
 | `tech_radar` | 미사용 레거시(레이더 기능 제거) | PK(`week_key`, `tool_name`), `ring`, `delta`, `reason`, `score`, `mention_count`, `url` |

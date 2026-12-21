@@ -218,3 +218,39 @@ def conditional_headers(etag_entry: dict[str, str]) -> dict[str, str]:
 
 def url_sha256(url: str) -> str:
     return hashlib.sha256(url.encode("utf-8")).hexdigest()
+
+
+_ASCII_KEYWORD_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 .+_#/-]*$")
+_KEYWORD_PATTERN_CACHE: dict[str, re.Pattern[str]] = {}
+
+
+def keyword_pattern(keyword: str) -> re.Pattern[str]:
+    """소스별 keyword_filter 키워드 하나를 정규식으로 바꾼다(캐시).
+
+    * 영문/숫자로만 된 키워드(AI, GPT, MCP …)는 단어 경계로 매칭해
+      'email' 속 'ai', 'ChatGPT' 속 'GPT' 같은 오탐을 막는다.
+    * 한글 키워드(바이브, 클로드 …)는 부분 문자열로 매칭한다.
+    """
+    kw = str(keyword or "").strip()
+    cached = _KEYWORD_PATTERN_CACHE.get(kw)
+    if cached is not None:
+        return cached
+    if not kw:
+        pattern = re.compile(r"(?!x)x")
+    elif _ASCII_KEYWORD_RE.match(kw):
+        pattern = re.compile(r"(?<![A-Za-z0-9])" + re.escape(kw) + r"(?![A-Za-z0-9])", re.IGNORECASE)
+    else:
+        pattern = re.compile(re.escape(kw), re.IGNORECASE)
+    _KEYWORD_PATTERN_CACHE[kw] = pattern
+    return pattern
+
+
+def matches_keyword_filter(text: str, keywords: list[str] | tuple[str, ...] | None) -> bool:
+    """keywords 가 비어 있으면 전체 통과, 하나라도 텍스트에 매칭되면 통과."""
+    if not keywords:
+        return True
+    haystack = text or ""
+    for kw in keywords:
+        if kw and keyword_pattern(str(kw)).search(haystack):
+            return True
+    return False

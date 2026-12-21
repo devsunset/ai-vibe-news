@@ -193,6 +193,19 @@
       "points": 12,
       "comments": 2,
       "extra": {}
+    },
+    {
+      "source_id": "yt_repocast",
+      "source_name": "Repocast | GitHub 일일 브리핑",
+      "source_tier": 3,
+      "source_weight": 19,
+      "source_lang": "ko",
+      "category": "youtube",
+      "title": "[쇼츠] AI가 직접 해킹하는 오픈소스 펜테스트 도구, OpenHack",
+      "url": "https://www.youtube.com/shorts/aivndryrun01",
+      "published_at": "2026-12-21T06:07:27Z",
+      "excerpt": "AI 에이전트가 스스로 취약점을 찾아 공격 경로를 검증하는 오픈소스 펜테스트 도구 OpenHack을 소개합니다.",
+      "content": "AI 에이전트가 스스로 취약점을 찾아 공격 경로를 검증하는 오픈소스 펜테스트 도구 OpenHack을 소개합니다. Claude Code 와 MCP 로 설치해 바로 실행할 수 있습니다. https://github.com/openhack/openhack"
     }
   ]
 }

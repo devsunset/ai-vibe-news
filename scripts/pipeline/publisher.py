@@ -27,9 +27,9 @@ except ImportError:  # pragma: no cover
 CF_API = "https://api.cloudflare.com/client/v4"
 
 KV_HOT_KEYS = ("today_top5", "home_page1", "latest_meta", "dates_index")
-# 8종 카테고리 (표시 순서 = UI 탭 순서)
-CATEGORY_KEYS = ("llm", "opensource", "coding", "agent", "infra", "local", "security", "cases")
-# 과거 4~5종 카테고리(models/tools/mcp 등)와 별칭 → 8종 매핑
+# 9종 카테고리 (표시 순서 = UI 탭 순서)
+CATEGORY_KEYS = ("llm", "opensource", "coding", "agent", "infra", "local", "security", "cases", "youtube")
+# 과거 4~5종 카테고리(models/tools/mcp 등)와 별칭 → 9종 매핑
 CATEGORY_ALIASES = {
     "models": "llm", "model": "llm",
     "tools": "coding", "tool": "coding", "ide": "coding", "devtools": "coding",
@@ -40,12 +40,13 @@ CATEGORY_ALIASES = {
     "local-ai": "local", "local_ai": "local", "localai": "local", "hardware": "local",
     "regulation": "security",
     "use-cases": "cases", "usecases": "cases", "use_cases": "cases", "case": "cases",
+    "유튜브": "youtube", "yt": "youtube",
 }
 KV_TTL_SECONDS = 60 * 60 * 36  # 36시간 (배치가 6시간마다 갱신)
 
 
 def normalize_category(value: Any, default: str = "cases") -> str:
-    """과거 models/tools/mcp 등을 포함한 임의의 카테고리를 8종 카테고리로 정규화한다."""
+    """과거 models/tools/mcp 등을 포함한 임의의 카테고리를 9종 카테고리로 정규화한다."""
     v = str(value or "").strip().lower()
     v = CATEGORY_ALIASES.get(v, v)
     return v if v in CATEGORY_KEYS else default
@@ -570,7 +571,9 @@ def build_article_payload(
         "title_ko": summary.get("title_ko") or rep.title,
         "title_orig": rep.title,
         "summary_json": json.dumps(summary_clean, ensure_ascii=False),
-        "category": normalize_category(summary.get("category") or rep.category),
+        # 유튜브 소스에서 들어온 항목은 요약 결과와 무관하게 category = youtube 로 고정한다.
+        "category": "youtube" if normalize_category(rep.category) == "youtube"
+        else normalize_category(summary.get("category") or rep.category),
         "difficulty": summary.get("difficulty") or "실전",
         "tags_json": json.dumps(tags, ensure_ascii=False),
         "source_name": rep.source_name,

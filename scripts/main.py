@@ -182,6 +182,8 @@ def _tier_weight(tier: Any) -> float:
 async def fetch_all(sources: list[dict[str, Any]], client: Any, etag_store: ETagStore,
                     breaker: CircuitBreaker, defaults: dict[str, Any]) -> tuple[list[RawItem], list[dict[str, Any]], dict[str, Any]]:
     timeout_s = float(defaults.get("timeout_s", 8))
+    # YouTube RSS 는 503 재시도 여유를 두기 위해 유튜브 소스에만 더 긴 타임아웃을 적용한다.
+    youtube_timeout_s = float(defaults.get("youtube_timeout_s", 20))
     max_items = int(defaults.get("max_items_per_source", 15))
     stats: dict[str, Any] = {"ok": 0, "failed": 0, "skipped": 0, "errors": []}
     items: list[RawItem] = []
@@ -197,6 +199,12 @@ async def fetch_all(sources: list[dict[str, Any]], client: Any, etag_store: ETag
         if "news.google.com/" in str(source.get("url") or ""):
             google_news_order[source["id"]] = len(google_news_order)
     google_news_stagger_s = 0.8
+    # YouTube RSS 채널도 같은 호스트에 몰리지 않게 0.35초 간격으로 순차 출발시킨다(503 완화).
+    youtube_order: dict[str, int] = {}
+    for source in sources:
+        if "youtube.com/feeds/" in str(source.get("url") or ""):
+            youtube_order[source["id"]] = len(youtube_order)
+    youtube_stagger_s = 0.35
 
     async def _one(source: dict[str, Any]) -> tuple[str, str, list[RawItem], str, int | None]:
         sid = source["id"]
@@ -206,14 +214,20 @@ async def fetch_all(sources: list[dict[str, Any]], client: Any, etag_store: ETag
         stagger_idx = google_news_order.get(sid, 0)
         if stagger_idx > 0:
             await asyncio.sleep(google_news_stagger_s * stagger_idx)
+        yt_idx = youtube_order.get(sid, 0)
+        if yt_idx > 0:
+            await asyncio.sleep(youtube_stagger_s * yt_idx)
+        src_timeout_s = float(source.get("timeout_s") or (
+            youtube_timeout_s if source.get("category") == "youtube" else timeout_s
+        ))
         try:
             result = await asyncio.wait_for(
                 fetch_source(source, client, etag_store, max_items=max_items),
-                timeout=timeout_s + 1.0,
+                timeout=src_timeout_s + 1.0,
             )
             return sid, "ok", result.items, f"items={len(result.items)}", result.http_status
         except asyncio.TimeoutError:
-            return sid, "failed", [], f"timeout > {timeout_s + 1.0:.0f}s", None
+            return sid, "failed", [], f"timeout > {src_timeout_s + 1.0:.0f}s", None
         except FetchError as exc:
             return sid, "failed", [], str(exc), exc.status_code
         except Exception as exc:  # noqa: BLE001 — 소스 하나의 장애가 전체를 막지 않는다

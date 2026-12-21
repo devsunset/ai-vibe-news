@@ -249,7 +249,7 @@ class PublisherSqlTest(unittest.TestCase):
             # 과거 'tools' 힌트는 8종 중 'coding' 으로 정규화되어 적재된다
             self.assertEqual(card["category"], "coding")
             self.assertEqual(sorted(date_counts[0]["categories"].keys()),
-                             sorted(["llm", "opensource", "coding", "agent", "infra", "local", "security", "cases"]))
+                             sorted(["llm", "opensource", "coding", "agent", "infra", "local", "security", "cases", "youtube"]))
             self.assertEqual(date_counts[0]["categories"]["coding"], 1)
             self.assertEqual(sum(date_counts[0]["categories"].values()), 1)
             # cold tier 대상 없음
@@ -298,7 +298,7 @@ class MiscTest(unittest.TestCase):
     def test_category_normalization_legacy_to_8(self):
         from pipeline.publisher import CATEGORY_KEYS as pub_keys, normalize_category as pub_normalize
         from pipeline.summarizer import CATEGORIES as sum_keys, normalize_category as sum_normalize
-        expected_keys = ["llm", "opensource", "coding", "agent", "infra", "local", "security", "cases"]
+        expected_keys = ["llm", "opensource", "coding", "agent", "infra", "local", "security", "cases", "youtube"]
         self.assertEqual(list(pub_keys), expected_keys)
         self.assertEqual(list(sum_keys), expected_keys)
         # 과거 4~5종(models / tools / mcp) 및 별칭 → 8종 매핑
@@ -307,6 +307,7 @@ class MiscTest(unittest.TestCase):
             ("papers", "opensource"), ("opensource", "opensource"), ("coding", "coding"),
             ("agent", "agent"), ("infra", "infra"), ("local", "local"),
             ("security", "security"), ("cases", "cases"), ("unknown", "cases"),
+            ("youtube", "youtube"), ("유튜브", "youtube"), ("yt", "youtube"),
         )
         for legacy, expected in cases:
             self.assertEqual(pub_normalize(legacy), expected, legacy)
@@ -323,6 +324,108 @@ class MiscTest(unittest.TestCase):
         self.assertEqual(fb["category"], "agent")
         fb2 = fallback_summary(ArticleInput(0, "s", "t", "https://example.com/a", "2026-12-20T00:00:00Z", "c", "models"))
         self.assertEqual(fb2["category"], "llm")
+        fb3 = fallback_summary(ArticleInput(0, "s", "t", "https://www.youtube.com/shorts/x", "2026-12-20T00:00:00Z", "c", "youtube"))
+        self.assertEqual(fb3["category"], "youtube")
+        self.assertEqual(validate_summary({**payload, "category": "youtube"})["category"], "youtube")
+
+    def test_youtube_category_is_pinned_in_summarizer_and_payload(self):
+        from pipeline.summarizer import Summarizer, is_youtube_item
+        from pipeline.publisher import build_article_payload
+
+        self.assertTrue(is_youtube_item("youtube"))
+        self.assertTrue(is_youtube_item("cases", "https://www.youtube.com/shorts/abc123"))
+        self.assertTrue(is_youtube_item("", "https://youtu.be/xyz", "YouTube · 조코딩"))
+        self.assertFalse(is_youtube_item("llm", "https://example.com/a", "Hacker News (AI)"))
+
+        class _StubProvider:
+            name = "stub"
+
+            async def generate(self, system, user):
+                # LLM 이 유튜브 항목을 'cases' 로 분류해도 summarizer 가 youtube 로 고정해야 한다.
+                entries = json.loads(user)
+                return json.dumps({"items": [{
+                    "idx": e["idx"], "title_ko": "유튜브 영상 요약", "summary_3lines": ["1", "2", "3"],
+                    "why_it_matters": "왜", "action_tip": "해보기", "category": "cases", "difficulty": "입문",
+                    "tags": ["유튜브"], "utility_score": 7, "hype_score": 3, "pricing_tier": "free",
+                    "is_breaking": False, "snippets": {},
+                } for e in entries]}, ensure_ascii=False)
+
+        summarizer = Summarizer(client=None, dry_run=False, providers=[_StubProvider()])
+        results = asyncio.run(summarizer.summarize([
+            (0, "YouTube · 찐AI", "[쇼츠] AI 코드 지도", "https://www.youtube.com/shorts/naHog996DnE",
+             "2026-12-21T03:14:44Z", "설명", "youtube"),
+            (1, "Hacker News (AI)", "New model", "https://example.com/model",
+             "2026-12-21T01:00:00Z", "설명", "llm"),
+        ]))
+        self.assertEqual(results[0]["category"], "youtube")
+        self.assertEqual(results[1]["category"], "cases")
+        self.assertEqual(results[0]["_status"], "done")
+
+        yt_item = make_item(source_id="yt_jjinhj", source_name="YouTube · 찐AI", category="youtube",
+                            title="[쇼츠] AI 코드 지도", url="https://www.youtube.com/shorts/naHog996DnE")
+        cluster = dedup_and_cluster([yt_item])[0]
+        payload = build_article_payload(
+            cluster=cluster,
+            summary={"title_ko": "제목", "summary_3lines": ["a", "b", "c"], "category": "cases",
+                     "difficulty": "입문", "tags": [], "utility_score": 6, "hype_score": 3,
+                     "pricing_tier": "free", "is_breaking": False},
+            snippets=extract_and_verify(yt_item.content), score=50.0, week_key="2026-W52", summary_status="done",
+        )
+        self.assertEqual(payload["category"], "youtube")
+
+    def test_youtube_rss_shorts_hint_and_keyword_filter(self):
+        from fetchers.rss_fetcher import fetch
+
+        feed = """<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/" xmlns="http://www.w3.org/2005/Atom">
+  <title>테스트 채널</title>
+  <entry><id>yt:video:aaa</id><yt:videoId>aaa</yt:videoId><title>코드 그래프로 토큰 줄이기</title>
+    <link rel="alternate" href="https://www.youtube.com/shorts/aaa"/>
+    <published>2026-12-21T03:00:00+00:00</published><updated>2026-12-21T03:00:00+00:00</updated>
+    <media:group><media:description>Claude Code 와 MCP 로 AI 코드 그래프를 조회합니다.</media:description></media:group>
+    <summary>Claude Code 와 MCP 로 AI 코드 그래프를 조회합니다.</summary></entry>
+  <entry><id>yt:video:bbb</id><yt:videoId>bbb</yt:videoId><title>파이썬 반복문 기초</title>
+    <link rel="alternate" href="https://www.youtube.com/watch?v=bbb"/>
+    <published>2026-12-21T02:00:00+00:00</published><updated>2026-12-21T02:00:00+00:00</updated>
+    <summary>for 문과 while 문을 배웁니다.</summary></entry>
+  <entry><id>yt:video:ccc</id><yt:videoId>ccc</yt:videoId><title>AI 뉴스 브리핑</title>
+    <link rel="alternate" href="https://www.youtube.com/watch?v=ccc"/>
+    <published>2026-12-21T01:00:00+00:00</published><updated>2026-12-21T01:00:00+00:00</updated>
+    <summary>오늘의 AI 소식.</summary></entry>
+</feed>""".encode("utf-8")
+
+        class _Resp:
+            status_code = 200
+            headers = {}
+
+            def __init__(self, content):
+                self.content = content
+
+        class _Client:
+            def __init__(self):
+                self.calls = 0
+
+            async def get(self, url, headers=None, follow_redirects=True):
+                self.calls += 1
+                return _Resp(feed)
+
+        src = {"id": "yt_test", "name": "YouTube · 테스트", "type": "rss", "tier": 3, "weight": 19,
+               "category": "youtube", "lang": "ko", "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCtest",
+               "keyword_filter": ["AI", "Claude", "MCP"]}
+        result = asyncio.run(fetch(src, _Client(), max_items=15))
+        titles = [i.title for i in result.items]
+        self.assertEqual(len(result.items), 2)                    # 비-AI '파이썬 반복문 기초' 제외
+        self.assertIn("[쇼츠] 코드 그래프로 토큰 줄이기", titles)  # /shorts/ → [쇼츠] 힌트
+        self.assertIn("AI 뉴스 브리핑", titles)
+        self.assertTrue(all(i.category == "youtube" for i in result.items))
+        self.assertTrue(next(i for i in result.items if "쇼츠" in i.title).extra.get("is_short"))
+        # RSS 설명이 메모리 본문으로 들어가 원문 HTML 을 받지 않는다
+        self.assertIn("Claude Code", next(i for i in result.items if "쇼츠" in i.title).content)
+
+        # 키워드 필터가 없으면 전체 통과(유튜브 전문 채널)
+        src_all = {k: v for k, v in src.items() if k != "keyword_filter"}
+        result_all = asyncio.run(fetch(src_all, _Client(), max_items=15))
+        self.assertEqual(len(result_all.items), 3)
 
     def test_embedding_space_contract(self):
         self.assertEqual(resolve_space("gemini-768").dim, 768)
@@ -351,7 +454,7 @@ class SourceConfigTest(unittest.TestCase):
         sources = self._load_sources()
         ids = [s["id"] for s in sources]
         self.assertEqual(len(ids), len(set(ids)))
-        allowed = {"llm", "opensource", "coding", "agent", "infra", "local", "security", "cases"}
+        allowed = {"llm", "opensource", "coding", "agent", "infra", "local", "security", "cases", "youtube"}
         for s in sources:
             self.assertIn(s["category"], allowed, s["id"])
             self.assertIn(
@@ -363,6 +466,33 @@ class SourceConfigTest(unittest.TestCase):
                 self.assertTrue(str(s.get("url") or "").startswith("https://"), s["id"])
         enabled = [s for s in sources if s.get("enabled", True)]
         self.assertGreaterEqual(len(enabled), 49)
+
+    def test_youtube_sources(self):
+        sources = self._load_sources()
+        yt = [s for s in sources if s.get("category") == "youtube"]
+        self.assertEqual(len(yt), 34)
+        self.assertEqual(len({s["id"] for s in yt}), len(yt))
+        channel_ids = []
+        for s in yt:
+            self.assertTrue(s.get("enabled", True), s["id"])
+            self.assertEqual(s["type"], "rss", s["id"])
+            self.assertEqual(s["lang"], "ko", s["id"])
+            url = s["url"]
+            self.assertTrue(url.startswith("https://www.youtube.com/feeds/videos.xml?channel_id=UC"), s["id"])
+            channel_ids.append(url.rsplit("=", 1)[1])
+            if "keyword_filter" in s:
+                self.assertIsInstance(s["keyword_filter"], list)
+                self.assertIn("AI", s["keyword_filter"])
+        self.assertEqual(len(set(channel_ids)), len(channel_ids))
+        by_id = {s["id"]: s for s in yt}
+        for sid in ("yt_jocoding", "yt_teddynote", "yt_routeai", "yt_jjin_ai", "yt_vibelabs",
+                    "yt_aisyncclub", "yt_papapat_ai", "yt_connect_ai_lab", "yt_agentos", "yt_kimflip"):
+            self.assertIn(sid, by_id)
+        # AI 전문 채널은 전체 통과(필터 없음), 종합 코딩 채널은 AI 키워드 필터 적용
+        for sid in ("yt_teddynote", "yt_routeai", "yt_jjin_ai", "yt_vibelabs", "yt_aisyncclub", "yt_papapat_ai"):
+            self.assertNotIn("keyword_filter", by_id[sid], sid)
+        for sid in ("yt_nadocoding", "yt_gymcoding", "yt_nomadcoders", "yt_yalco_coding", "yt_zerocho"):
+            self.assertIn("keyword_filter", by_id[sid], sid)
 
     def test_new_sources_and_meta_feed_replacement(self):
         by_id = {s["id"]: s for s in self._load_sources()}

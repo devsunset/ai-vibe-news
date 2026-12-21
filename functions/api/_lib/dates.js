@@ -4,9 +4,9 @@
 //  * /api/dates 와 /api/news?dates=1 이 공유한다.
 
 export const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
-// 8종 카테고리 (표시 순서 = UI 탭 순서)
-export const CATEGORY_KEYS = ["llm", "opensource", "coding", "agent", "infra", "local", "security", "cases"];
-// 이전 4~5종 카테고리(models / tools / mcp 등)와 별칭을 8종으로 매핑
+// 9종 카테고리 (표시 순서 = UI 탭 순서)
+export const CATEGORY_KEYS = ["llm", "opensource", "coding", "agent", "infra", "local", "security", "cases", "youtube"];
+// 이전 4~5종 카테고리(models / tools / mcp 등)와 별칭을 9종으로 매핑
 export const CATEGORY_ALIASES = Object.freeze({
   models: "llm",
   model: "llm",
@@ -33,9 +33,11 @@ export const CATEGORY_ALIASES = Object.freeze({
   usecases: "cases",
   use_cases: "cases",
   case: "cases",
+  "유튜브": "youtube",
+  yt: "youtube",
 });
 
-// 임의의 카테고리 문자열을 8종 키로 정규화한다. 모르는 값이면 ""을 돌려준다(필터 용도).
+// 임의의 카테고리 문자열을 9종 키로 정규화한다. 모르는 값이면 ""을 돌려준다(필터 용도).
 export function normalizeCategoryKey(raw) {
   const value = String(raw || "").trim().toLowerCase();
   const mapped = CATEGORY_ALIASES[value] || value;
@@ -117,7 +119,7 @@ export function normalizeCachedDateIndex(cached) {
     const src = row.categories || {};
     let total = 0;
     // 과거 캐시에 남아 있을 수 있는 models / tools / mcp 등 옛 카테고리 건수도
-    // 별칭 표를 거쳐 8종 버킷으로 합산한다.
+    // 별칭 표를 거쳐 9종 버킷으로 합산한다.
     const srcKeys = Object.keys(src);
     for (let j = 0; j < srcKeys.length; j++) {
       const n = Number(src[srcKeys[j]]) || 0;

@@ -17,6 +17,7 @@ version: "3.1"
 
 defaults:
   timeout_s: 8                 # 소스별 강제 타임아웃 (Circuit Breaker)
+  youtube_timeout_s: 20        # YouTube RSS(503 재시도 2회 포함) 소스 전용 타임아웃
   max_items_per_source: 20
   circuit_failure_threshold: 3 # 3회 연속 실패 시 OPEN(격리)
   circuit_cooldown_minutes: 180
@@ -579,3 +580,363 @@ sources:
     lang: en
     enabled: false
     url: "https://www.reddit.com/r/vibecoding/.rss"
+
+  # ---------------- YouTube: 국내 AI·바이브코딩 채널 (2026-12-21 channel_id·RSS 검증) ----------------
+  # * 공식 채널 RSS: https://www.youtube.com/feeds/videos.xml?channel_id=... (HTTP 200 · feedparser 파싱 성공)
+  # * /shorts/ 링크는 제목 앞에 "[쇼츠]" 힌트를 붙이고, RSS 설명(디스크립션)을 메모리 본문으로 요약한다(rss_fetcher.py).
+  # * category 는 모두 youtube — summarizer.py 가 LLM 분류와 무관하게 youtube 로 고정한다.
+  # * keyword_filter(&ai_keywords): 종합 코딩 채널의 기초 문법·일상 영상이 섞이지 않도록
+  #   제목·설명에 AI 관련 키워드가 하나도 없으면 버린다. AI 전문 채널은 필터 없이 전체 통과.
+  - id: yt_jocoding
+    name: "조코딩 JoCoding"
+    type: rss
+    tier: 3
+    weight: 19
+    category: youtube
+    lang: ko
+    enabled: true
+    url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCQNE2JmbasNYbjGAcuBiRRg"
+    # @jocoding
+  - id: yt_teddynote
+    name: "테디노트 TeddyNote"
+    type: rss
+    tier: 3
+    weight: 19
+    category: youtube
+    lang: ko
+    enabled: true
+    url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCt2wAAXgm87ACiQnDHQEW6Q"
+    # @teddynote
+  - id: yt_nomadcoders
+    name: "노마드 코더 Nomad Coders"
+    type: rss
+    tier: 3
+    weight: 19
+    category: youtube
+    lang: ko
+    enabled: true
+    keyword_filter: &ai_keywords ["AI", "인공지능", "LLM", "GPT", "ChatGPT", "Claude", "클로드", "Gemini", "제미나이", "Cursor", "커서", "Codex", "코덱스", "MCP", "Copilot", "코파일럿", "에이전트", "agent", "바이브", "프롬프트", "자동화", "오픈AI", "OpenAI", "Anthropic", "앤트로픽", "DeepSeek", "딥시크", "Llama", "RAG", "노코드", "n8n", "챗봇", "생성형", "모델"]
+    url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCUpJs89fSBXNolQGOYKn0YQ"
+    # @nomadcoders
+  - id: yt_vibelabs
+    name: "바이브랩스"
+    type: rss
+    tier: 3
+    weight: 19
+    category: youtube
+    lang: ko
+    enabled: true
+    url: "https://www.youtube.com/feeds/videos.xml?channel_id=UC-2RKtsC_66v7xqRQOGLohw"
+    # @바이브랩스
+  - id: yt_nangman_builder_kim
+    name: "낭만빌더 김스듴"
+    type: rss
+    tier: 3
+    weight: 19
+    category: youtube
+    lang: ko
+    enabled: true
+    url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCrOkaaWRqbcV5CztsS_OqYQ"
+    # @sdk-kim-builds
+  - id: yt_lazy_owen
+    name: "오웬 | 게으른 빌더"
+    type: rss
+    tier: 3
+    weight: 19
+    category: youtube
+    lang: ko
+    enabled: true
+    url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCw4Gp8nNAzowpuobcF4r9mg"
+    # @lazyowenAI
+  - id: yt_jjin_ai
+    name: "찐AI"
+    type: rss
+    tier: 3
+    weight: 19
+    category: youtube
+    lang: ko
+    enabled: true
+    url: "https://www.youtube.com/feeds/videos.xml?channel_id=UC2tJgVsw4F-GySCZBYJTisQ"
+    # @jjin-ai-hj
+  - id: yt_sv_developer
+    name: "실밸개발자"
+    type: rss
+    tier: 3
+    weight: 19
+    category: youtube
+    lang: ko
+    enabled: true
+    url: "https://www.youtube.com/feeds/videos.xml?channel_id=UC6VbqOLKkdDhdtnhuTYPKxA"
+    # @sv.developer
+  - id: yt_repocast
+    name: "Repocast | GitHub 일일 브리핑"
+    type: rss
+    tier: 3
+    weight: 19
+    category: youtube
+    lang: ko
+    enabled: true
+    url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCKOdnsO5AuQX6QloduDodAg"
+    # @repocast-0000
+  - id: yt_aiacademy131
+    name: "한국인공지능아카데미"
+    type: rss
+    tier: 3
+    weight: 19
+    category: youtube
+    lang: ko
+    enabled: true
+    url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCNwZiwmMMljfmPOj78HOd5g"
+    # @aiacademy131
+  - id: yt_aiadjunct
+    name: "AI 겸임교수 이종범"
+    type: rss
+    tier: 3
+    weight: 19
+    category: youtube
+    lang: ko
+    enabled: true
+    url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCztt42h03X49HFRGW9--Bhg"
+    # @aiadjunct
+  - id: yt_naminsoo_aixschool
+    name: "나교장의 AI사장학교"
+    type: rss
+    tier: 3
+    weight: 19
+    category: youtube
+    lang: ko
+    enabled: true
+    url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCWyi-m_CdIbRpcwZN6MgBfg"
+    # @naminsoo_aixschool
+  - id: yt_2mincoding
+    name: "2분코딩"
+    type: rss
+    tier: 3
+    weight: 19
+    category: youtube
+    lang: ko
+    enabled: true
+    keyword_filter: *ai_keywords
+    url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCTnMOBAFpUi6aFgWOseM36w"
+    # @2분코딩
+  - id: yt_papapat_ai
+    name: "파파팟 AI"
+    type: rss
+    tier: 3
+    weight: 19
+    category: youtube
+    lang: ko
+    enabled: true
+    url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCXUQ6OCItLkBYUcxaGHoOOg"
+    # @papapat-ai
+  - id: yt_codefactory
+    name: "코드팩토리"
+    type: rss
+    tier: 3
+    weight: 19
+    category: youtube
+    lang: ko
+    enabled: true
+    keyword_filter: *ai_keywords
+    url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCxZ2AlaT0hOmxzZVbF_j_Sw"
+    # @codefactory_official
+  - id: yt_routeai
+    name: "이동훈의 루트AI"
+    type: rss
+    tier: 3
+    weight: 19
+    category: youtube
+    lang: ko
+    enabled: true
+    url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCDq9_N34UnlMSlFB4kWE15w"
+    # @routeai
+  - id: yt_aisyncclub
+    name: "AI싱크클럽"
+    type: rss
+    tier: 3
+    weight: 19
+    category: youtube
+    lang: ko
+    enabled: true
+    url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCouEEn-xhyTN9K6wSXjBbVQ"
+    # @AISyncClub
+  - id: yt_gymcoding
+    name: "짐코딩"
+    type: rss
+    tier: 3
+    weight: 19
+    category: youtube
+    lang: ko
+    enabled: true
+    keyword_filter: *ai_keywords
+    url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCZ30aWiMw5C8mGcESlAGQbA"
+    # @gymcoding
+  - id: yt_nadocoding
+    name: "나도코딩"
+    type: rss
+    tier: 3
+    weight: 19
+    category: youtube
+    lang: ko
+    enabled: true
+    keyword_filter: *ai_keywords
+    url: "https://www.youtube.com/feeds/videos.xml?channel_id=UC7iAOLiALt2rtMVAWWl4pnw"
+    # @nadocoding
+  - id: yt_naver_d2
+    name: "NAVER D2"
+    type: rss
+    tier: 3
+    weight: 19
+    category: youtube
+    lang: ko
+    enabled: true
+    keyword_filter: *ai_keywords
+    url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCNrehnUq7Il-J7HQxrzp7CA"
+    # @naver_d2
+  - id: yt_skplanet_tacademy
+    name: "SKplanet Tacademy"
+    type: rss
+    tier: 3
+    weight: 19
+    category: youtube
+    lang: ko
+    enabled: true
+    keyword_filter: *ai_keywords
+    url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCtV98yyffjUORQRGTuLHomw"
+    # @SKplanetTacademy
+  - id: yt_zerocho
+    name: "ZeroCho TV"
+    type: rss
+    tier: 3
+    weight: 19
+    category: youtube
+    lang: ko
+    enabled: true
+    keyword_filter: *ai_keywords
+    url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCp-vBtwvBmDiGqjvLjChaJw"
+    # @zerochotv
+  - id: yt_yalco_coding
+    name: "얄팍한 코딩사전"
+    type: rss
+    tier: 3
+    weight: 19
+    category: youtube
+    lang: ko
+    enabled: true
+    keyword_filter: *ai_keywords
+    url: "https://www.youtube.com/feeds/videos.xml?channel_id=UC2nkWbaJt1KQDi2r2XclzTQ"
+    # @yalco-coding
+  - id: yt_codingangma
+    name: "코딩앙마"
+    type: rss
+    tier: 3
+    weight: 19
+    category: youtube
+    lang: ko
+    enabled: true
+    keyword_filter: *ai_keywords
+    url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCxft4RZ8lrK_BdPNz8NOP7Q"
+    # @codingangma
+  - id: yt_connect_ai_lab
+    name: "CONNECT AI LAB"
+    type: rss
+    tier: 3
+    weight: 19
+    category: youtube
+    lang: ko
+    enabled: true
+    url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCdLZ0MsYS4hmqFgOYCB6C9w"
+    # @connect-ai-lab
+  - id: yt_agentos
+    name: "AgentOS"
+    type: rss
+    tier: 3
+    weight: 19
+    category: youtube
+    lang: ko
+    enabled: true
+    url: "https://www.youtube.com/feeds/videos.xml?channel_id=UC2ODfJSf8L4PeCw4ebTECJQ"
+    # @ai-agentos
+  - id: yt_kimflip
+    name: "김플립 - LLM 코딩"
+    type: rss
+    tier: 3
+    weight: 19
+    category: youtube
+    lang: ko
+    enabled: true
+    url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCN9T0v5XMOhMgYunUAtVvwQ"
+    # @codefundkimflip
+  - id: yt_yeongseon_ai
+    name: "신영선의 AI탐구"
+    type: rss
+    tier: 3
+    weight: 19
+    category: youtube
+    lang: ko
+    enabled: true
+    url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCBlTB7GyNQLqZMDRFEZ_cSg"
+    # @ai.yeongseon
+  - id: yt_hey_james
+    name: "헤이제임스, 플랫폼 하나 만들어줘"
+    type: rss
+    tier: 3
+    weight: 19
+    category: youtube
+    lang: ko
+    enabled: true
+    url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCdd-Xj9HNn-rIURJGnnCBJg"
+    # @hey_james_ai
+  - id: yt_citizendev
+    name: "시민개발자 구씨"
+    type: rss
+    tier: 3
+    weight: 19
+    category: youtube
+    lang: ko
+    enabled: true
+    url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCDLlMjELbrJdETmSiAB68AA"
+    # @citizendev9c
+  - id: yt_editorp
+    name: "편집자P"
+    type: rss
+    tier: 3
+    weight: 19
+    category: youtube
+    lang: ko
+    enabled: true
+    keyword_filter: *ai_keywords
+    url: "https://www.youtube.com/feeds/videos.xml?channel_id=UC4PwAtNhPsuBYdavDJb4F0g"
+    # @editorp89
+  - id: yt_codingartisan
+    name: "코드깎는노인"
+    type: rss
+    tier: 3
+    weight: 19
+    category: youtube
+    lang: ko
+    enabled: true
+    keyword_filter: *ai_keywords
+    url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCRpOIr-NJpK9S483ge20Pgw"
+    # @codingartisan
+  - id: yt_mcodem
+    name: "메타코드M"
+    type: rss
+    tier: 3
+    weight: 19
+    category: youtube
+    lang: ko
+    enabled: true
+    keyword_filter: *ai_keywords
+    url: "https://www.youtube.com/feeds/videos.xml?channel_id=UChu25pJgVZB3p0dVEgmU0PQ"
+    # @mcodem
+  - id: yt_bbanghyong
+    name: "빵형의 개발도상국"
+    type: rss
+    tier: 3
+    weight: 19
+    category: youtube
+    lang: ko
+    enabled: true
+    url: "https://www.youtube.com/feeds/videos.xml?channel_id=UC9PB9nKYqKEx_N3KM-JVTpg"
+    # @bbanghyong
