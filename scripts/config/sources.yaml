@@ -295,7 +295,8 @@ sources:
     category: agent
     lang: en
     enabled: true
-    url: "https://blog.langchain.dev/rss/"
+    # 2026-12-21: 구 /rss/ 는 www.langchain.com/blog HTML 로 리다이렉트되어 파싱 실패 → 정식 RSS 로 교체
+    url: "https://www.langchain.com/blog/rss.xml"
 
   # --- 국내 테크 블로그 (2026-12-21 HTTP 200 · feedparser 파싱·기사 1건 이상 검증) ---
   # 요즘IT 공식 피드(yozm.wishket.com/magazine/feed/)는 GitHub Actions IP 에서 HTTP 405 를

@@ -386,6 +386,8 @@ class SourceConfigTest(unittest.TestCase):
         self.assertIn("news.google.com/rss/search", by_id["yozm_it"]["url"])
         self.assertIn("site:yozm.wishket.com", by_id["yozm_it"]["url"])
         self.assertEqual(by_id["mistral_ai"]["url"], "https://mistral.ai/rss.xml")
+        # LangChain 구 /rss/ 는 HTML 리다이렉트로 파싱 실패 → 정식 RSS URL 고정
+        self.assertEqual(by_id["langchain_blog"]["url"], "https://www.langchain.com/blog/rss.xml")
 
 
 if __name__ == "__main__":
