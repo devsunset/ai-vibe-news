@@ -24,7 +24,6 @@ import {
   importBookmarksJson,
   onBookmarksChanged,
 } from "./bookmarks.js?v=1.0.0";
-import { initChat } from "./chat.js?v=1.0.0";
 import { initPushButton } from "./push.js?v=1.0.0";
 
 const THEME_KEY = "aivn_theme";
@@ -584,7 +583,6 @@ function createCard(card, options) {
     metaChildren.push(el("span", { class: "meta-dot", text: "·" }));
     metaChildren.push(el("span", { text: PRICING_LABELS[card.pricing_tier] }));
   }
-  if (card.is_breaking) metaChildren.push(el("span", { class: "article-breaking", text: "속보" }));
   const meta = el("div", { class: "article-meta" }, metaChildren);
 
   // 제목
@@ -656,16 +654,17 @@ function createCard(card, options) {
   const detailButtons = [];
   if (!options.hideVote && card.id) {
     const voteBtn = el("button", {
-      class: "article-action",
+      class: "article-action vote-btn",
       type: "button",
       text: "유용해요" + (card.votes ? " " + card.votes : ""),
+      "aria-pressed": "false",
       onClick: () => handleVote(card, voteBtn),
     });
     detailButtons.push(voteBtn);
   }
   detailButtons.push(
     el("button", {
-      class: "article-action",
+      class: "article-action copy-link-btn",
       type: "button",
       text: "링크 복사",
       onClick: async () => {
@@ -786,6 +785,8 @@ async function handleVote(card, button) {
     const data = await voteArticle(card.id, token);
     card.votes = data.votes;
     button.textContent = "유용해요 " + data.votes + (data.already_voted ? " (이미 투표)" : "");
+    button.classList.add("is-active");
+    button.setAttribute("aria-pressed", "true");
     showToast(data.already_voted ? "이미 투표한 기사입니다." : "유용해요 투표를 반영했습니다.");
   } catch (err) {
     showToast("투표 실패: " + (err && err.message ? err.message : "알 수 없는 오류"), true);
@@ -1207,12 +1208,6 @@ function initEvents() {
         searchInput.focus();
       }
     } else if (event.key === "Escape") {
-      const panel = $("chat-panel");
-      if (panel && !panel.classList.contains("hidden")) {
-        panel.classList.add("hidden");
-        const toggle = $("chat-toggle");
-        if (toggle) toggle.setAttribute("aria-expanded", "false");
-      }
       const popover = $("date-popover");
       if (popover && !popover.classList.contains("hidden")) {
         closeCalendar();
@@ -1231,16 +1226,6 @@ function init() {
   initTheme();
   registerServiceWorker();
   initEvents();
-
-  initChat({
-    toggleBtn: $("chat-toggle"),
-    panel: $("chat-panel"),
-    closeBtn: $("chat-close"),
-    form: $("chat-form"),
-    input: $("chat-input"),
-    messagesEl: $("chat-messages"),
-    onToast: showToast,
-  });
 
   initPushButton({ button: $("push-toggle"), onToast: showToast });
 

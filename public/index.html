@@ -21,7 +21,6 @@
 
       <nav class="nav" aria-label="주요 메뉴">
         <a href="#/feed" class="nav-link" data-nav="feed">뉴스</a>
-        <button id="chat-toggle" class="nav-link" type="button" aria-label="AI 질문 열기" aria-expanded="false">AI 질문</button>
         <a href="#/bookmarks" class="nav-link" data-nav="bookmarks">북마크</a>
         <a href="#/status" class="nav-link" data-nav="status">상태</a>
       </nav>
@@ -148,22 +147,6 @@
       <span class="muted small-text">날짜는 한국 시간(Asia/Seoul) 기준입니다.</span>
     </div>
   </footer>
-
-  <!-- AI 질문 패널 (상단 메뉴에서 열림) -->
-  <section id="chat-panel" class="chat-panel hidden" aria-label="AI 질문" role="dialog" aria-modal="false">
-    <header class="chat-header">
-      <strong>AI 질문</strong>
-      <button id="chat-close" class="text-btn" type="button" aria-label="닫기">닫기</button>
-    </header>
-    <div id="chat-messages" class="chat-messages" aria-live="polite">
-      <p class="chat-hint">기사 내용을 바탕으로 질문해 보세요. 예: “이번 주 무료 AI 코딩 도구만 정리해 줘”</p>
-    </div>
-    <form id="chat-form" class="chat-form">
-      <label class="sr-only" for="chat-input">질문</label>
-      <input id="chat-input" type="text" maxlength="500" placeholder="기사 기반으로 질문하기" autocomplete="off">
-      <button type="submit" class="btn small">보내기</button>
-    </form>
-  </section>
 
   <div id="turnstile-container" class="turnstile-container hidden" aria-hidden="true"></div>
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>

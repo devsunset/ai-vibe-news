@@ -16,7 +16,6 @@ const APP_SHELL = [
   "/js/app.js" + ASSET_QUERY,
   "/js/api.js" + ASSET_QUERY,
   "/js/bookmarks.js" + ASSET_QUERY,
-  "/js/chat.js" + ASSET_QUERY,
   "/js/push.js" + ASSET_QUERY,
   "/manifest.json",
   "/icons/icon.svg",

@@ -1,5 +1,5 @@
 // 하이브리드 검색 헬퍼 — D1 FTS5 top15 + Vectorize top15 → RRF 경량 병합.
-// search.js 와 chat.js(RAG) 가 공유한다.
+// search.js 가 사용한다.
 
 import { embedQuery } from "./embed.js";
 import { rrfMerge, rankOf } from "./rrf.js";

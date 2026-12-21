@@ -34,8 +34,8 @@
         │
         ▼
 [Cloudflare Pages (public/) + Pages Functions (functions/api/)]
-  ├─ SPA/PWA: 모바일 퍼스트 반응형(라이트 기본·다크 지원) 에디토리얼 기사 리스트, 날짜(KST)·카테고리 필터, AI 질문(RAG) 패널, 북마크/메모
-  ├─ Functions: news · search · chat(SSE) · vote(Turnstile) · push · health
+  ├─ SPA/PWA: 모바일 퍼스트 반응형(라이트 기본·다크 지원) 에디토리얼 기사 리스트, 날짜(KST)·카테고리 필터, 북마크/메모
+  ├─ Functions: news · search · vote(Turnstile) · push · health
   ├─ D1 (5GB): articles + articles_fts(FTS5, 3종 트리거) + source_health + push/subs
   ├─ KV (읽기 10만/일, 쓰기 1,000/일): today_top5 · home_page1 · dates_index · latest_meta 만 사용
   ├─ Vectorize: 768d(gemini-768) 또는 1024d(bge-m3-1024) 코사인 인덱스
@@ -53,10 +53,6 @@
 | --- | --- | --- |
 | VAPID ECDSA P-256 + AES-GCM Web Push 암호화 | Functions 는 D1 구독 저장만, 발송은 GitHub Actions Python `pywebpush` | `functions/api/push.js`, `scripts/pipeline/push_notify.py` |
 | FTS+Vector 대용량 병합 | D1 FTS5 top15 + Vectorize top15 만 RRF(k=60) 병합 | `functions/api/_lib/rrf.js`, `_lib/retrieval.js` |
-| RAG 챗봇 응답 버퍼링 | Gemini `streamGenerateContent?alt=sse` 바이트 청크 패스스루(Transform 없이 enqueue) | `functions/api/chat.js` |
-
-- SSE 이벤트 계약: `event: sources` → Gemini SSE `data:` 청크(그대로) → `event: done`(또는 `event: error`).
-- 클라이언트(`public/js/api.js → streamChat`)가 `event:`/`data:` 블록을 파싱해 `textContent` 로 점진 렌더링합니다.
 
 ### ② KV 일 1,000 쓰기 한도 보존 — 핫캐시 전용
 
@@ -69,9 +65,8 @@
   | --- | --- |
   | `POST /api/vote` | 10회 / 60초 / IP |
   | `POST·DELETE /api/push` | 20회 / 300초 / IP |
-  | `POST /api/chat` | 20회 / 60초 / IP |
   | `GET /api/search` | 60회 / 60초 / IP |
-- 1차 방어는 **Cloudflare WAF 무료 규칙 5개**(대시보드 설정, 아래 7-1 참고).
+- 1차 방어는 **Cloudflare WAF 무료 규칙 4개**(대시보드 설정, 아래 7-1 참고).
 
 ### ③ Workers AI Neurons 보존 & 임베딩 공간 계약
 
@@ -84,7 +79,6 @@
 | `gemini-768` **(기본)** | Gemini `text-embedding-004` `:batchEmbedContents` (100건/요청, taskType `RETRIEVAL_DOCUMENT`) | Gemini `text-embedding-004` `:embedContent` (`RETRIEVAL_QUERY`) | 768 | **0 소모** |
 | `bge-m3-1024` | Workers AI REST `@cf/baai/bge-m3` (50건/청크) | `env.AI.run("@cf/baai/bge-m3", {text:[q]})` (`RETRIEVAL_QUERY`) | 1024 | 질의 임베딩만 소량 |
 
-- RAG 챗봇 LLM 답변은 둘 다 **Gemini 2.5 Flash 무료 API** 로 위임하므로 Workers AI 추론 할당량을 쓰지 않습니다.
 - `VECTOR_DIM` env 가 `EMBEDDING_SPACE` 차원과 다르면 `resolve_space()` 가 즉시 오류를 내 배포 실수를 막습니다.
 - Wrangler 인덱스 생성: `--dimensions=768`(기본) 또는 `--dimensions=1024`(bge-m3 모드).
 
@@ -176,12 +170,6 @@
 - RRF(k=60) 병합 후 D1 에서 카드 조회. 각 카드에 `rrf_score`, `fts_rank`, `vec_rank` 첨부.
 - Vectorize/임베딩 오류 시 FTS 단독 폴백(`semantic.status:"unavailable"`).
 
-### POST `/api/chat`
-- 요청 `{question: "≤500자", history?: [{role:"user"|"assistant", content}]}` (최근 4개, 각 800자).
-- 하이브리드 검색 Top 5 → `<context>` XML 로 감싼 프롬프트 → Gemini SSE 스트림 패스스루.
-- 응답 `text/event-stream`: `event: sources` → Gemini `data:` 청크 → `event: done`.
-  검색 결과 0건이면 LLM 호출 없이 안내 메시지 청크를 반환. `GEMINI_API_KEY` 미설정 시 503 JSON.
-
 ### POST `/api/vote`
 - 요청 `{article_id: "^[a-f0-9]{16}$", turnstile_token}` (헤더 `cf-turnstile-response` 도 허용).
 - `TURNSTILE_SECRET` 미설정 → 503 `turnstile_not_configured`, 검증 실패 → 403.
@@ -204,14 +192,13 @@
 
 | 파일 | 역할 |
 | --- | --- |
-| `index.html` | 시맨틱 SPA 셸(뉴스 피드·북마크·검색·상태 뷰, 챗 패널, 토스트). 인라인 스크립트/스타일 없음 |
+| `index.html` | 시맨틱 SPA 셸(뉴스 피드·북마크·검색·상태 뷰, 토스트). 인라인 스크립트/스타일 없음 |
 | `_headers` | CSP(`default-src 'self'`, `script-src 'self' https://challenges.cloudflare.com`, `frame-ancestors 'none'` 등), HSTS, X-Frame-Options DENY, Permissions-Policy |
 | `manifest.json` | PWA 매니페스트(standalone, SVG 아이콘 any/maskable) |
 | `sw.js` | 앱 셸 오프라인 캐시(정적 자산·내비게이션 모두 network-first — 성공 시 캐시 갱신, 오프라인 시에만 캐시 폴백, API network-only), `push` / `notificationclick` / `pushsubscriptionchange` |
-| `js/api.js` | fetch 래퍼(45초 메모리 캐시), `safeHttpsUrl()`, SSE `streamChat()` 파서, 라벨 상수 |
+| `js/api.js` | fetch 래퍼(45초 메모리 캐시), `safeHttpsUrl()`, 라벨 상수 |
 | `js/app.js` | 해시 라우터(#/radar는 #/feed로 리다이렉트), 날짜·카테고리 필터, 기사 리스트/상태/북마크/검색 렌더링, Turnstile 투표, 테마, "/" 단축키 |
 | `js/bookmarks.js` | localStorage 북마크 + 메모 + JSON 내보내기/가져오기(https URL·id 검증) |
-| `js/chat.js` | RAG 챗 UI — sources/토큰 스트림 점진 렌더링, 출처 링크 https 검증 |
 | `js/push.js` | PushManager 구독/해제, VAPID 공개키 변환, `/api/push` 등록 |
 
 **보안 렌더링 규칙**: `innerHTML` 사용 금지, 모든 텍스트는 `textContent`, 링크는 `safeHttpsUrl()` 통과분만 `href` 로 설정.
@@ -237,19 +224,18 @@ Turnstile 스크립트는 투표 시점에만 동적 로드(CSP 허용 도메인
 
 ## 7. 설치 · 운영 가이드
 
-### 7-1. Cloudflare WAF 무료 규칙 5개 (대시보드 → Security → WAF → Custom rules)
+### 7-1. Cloudflare WAF 무료 규칙 4개 (대시보드 → Security → WAF → Custom rules)
 
 | # | 규칙 (표현식) | 동작 |
 | --- | --- | --- |
 | 1 | `(http.request.uri.path eq "/api/vote" and http.request.method eq "POST")` → Rate limit: 10 req / 1 min / IP | Block(또는 Managed Challenge) |
-| 2 | `(http.request.uri.path eq "/api/chat" and http.request.method eq "POST")` → Rate limit: 20 req / 1 min / IP | Block |
-| 3 | `(http.request.uri.path eq "/api/search")` → Rate limit: 60 req / 1 min / IP | Block |
-| 4 | `(http.request.uri.path eq "/api/push")` → Rate limit: 20 req / 5 min / IP | Block |
-| 5 | `(http.request.method eq "POST" and not http.request.uri.path in {"/api/vote" "/api/chat" "/api/push"})` 또는 봇 UA(`cf.client.bot` 아님 + 빈 UA) | Managed Challenge |
+| 2 | `(http.request.uri.path eq "/api/search")` → Rate limit: 60 req / 1 min / IP | Block |
+| 3 | `(http.request.uri.path eq "/api/push")` → Rate limit: 20 req / 5 min / IP | Block |
+| 4 | `(http.request.method eq "POST" and not http.request.uri.path in {"/api/vote" "/api/push"})` 또는 봇 UA(`cf.client.bot` 아님 + 빈 UA) | Managed Challenge |
 
-> 1~4 는 무료 플랜의 WAF Rate Limiting 규칙 1개(무료 1개 제공 또는 유료) 한도에 맞게 조정하세요.
+> 1~3 은 무료 플랜의 WAF Rate Limiting 규칙 1개(무료 1개 제공 또는 유료) 한도에 맞게 조정하세요.
 > 무료 플랜에서 Rate Limiting 규칙 수가 제한되면 1번(투표)만 WAF 로 두고 나머지는 Functions 미들웨어의
-> Cache API 레이트 리밋이 담당합니다. 5번은 Custom rule(무료 5개)로 충분합니다.
+> Cache API 레이트 리밋이 담당합니다. 4번은 Custom rule(무료 5개)로 충분합니다.
 
 ### 7-2. Cloudflare 리소스 생성
 
@@ -359,7 +345,6 @@ PY
 | `/api/health` `status: degraded` | `sources` 에서 `circuit_state: OPEN` 인 소스를 확인. 3회 연속 실패 후 180분 쿨다운. `last_error` 확인 후 소스 URL 점검·수정 |
 | `/api/news` 가 `cached:false` | KV 핫캐시 미생성 → Actions 첫 배치가 성공했는지 `crawler_runs`/`latest_meta` 확인 |
 | `/api/search` `semantic.status: unavailable` | `EMBEDDING_SPACE` 와 Vectorize 인덱스 차원 불일치 또는 `GEMINI_API_KEY`/AI 바인딩 누락 |
-| `chat` 503 `llm_not_configured` | Pages Secret `GEMINI_API_KEY` 등록 |
 | `vote` 503 `turnstile_not_configured` | Pages Secret `TURNSTILE_SECRET` + `[vars] TURNSTILE_SITE_KEY` 등록 |
 | `vote` 403 `turnstile_failed` | 프론트 도메인과 Turnstile 위젯 도메인 설정 확인 |
 | 요약이 `[요약 대기]` | Gemini 한도 소진 → Groq/GitHub Models 키 확인. 다음 배치에서 `pending_articles()` 가 자동 재처리 |
@@ -375,14 +360,14 @@ PY
 | 서비스 | 무료 한도 | 이 프로젝트의 사용량 |
 | --- | --- | --- |
 | Cloudflare Pages | 무제한 대역폭, 빌드 월 500회 | 정적 자산 + Functions 일 10만 요청 |
-| Pages Functions | 일 100,000 요청, CPU 10ms | SSE 패스스루·RRF 경량 병합 |
+| Pages Functions | 일 100,000 요청, CPU 10ms | RRF 경량 병합 |
 | D1 | 5GB, 일 500만 읽기, 일 10만 쓰기 | 쓰기는 배치 upsert + 투표만 (조회수 쓰기 0) |
 | KV | 일 10만 읽기, 일 1,000 쓰기 | 쓰기 16회/일(핫 캐시 4키 × 4배치) |
 | Vectorize | 무료 플랜 벡터 한도 내 | 기사 1건당 1벡터, 90일 후 삭제 |
 | Workers AI | 일 10,000 Neurons | 기본 모드 0회 |
 | R2 | 10GB 저장, 송신료 0원 | 월별 gzip 아카이브 |
 | GitHub Actions | Public 저장소 무제한 | 일 4회 × 2분 내외, `concurrency` 로 중복 방지 |
-| Gemini / Groq / GitHub Models | 각 무료 티어 | 8건 배치 요약 + RAG 챗 |
+| Gemini / Groq / GitHub Models | 각 무료 티어 | 8건 배치 요약 + 임베딩 |
 | Telegram Bot / Web Push | 무제한 | 속보 + 일 1회 아침 푸시 |
 
 

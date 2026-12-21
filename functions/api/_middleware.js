@@ -9,7 +9,6 @@ import { checkRateLimit } from "./_lib/rate_limit.js";
 const RULES = {
   "/api/vote": { name: "vote", limit: 10, window: 60 },
   "/api/push": { name: "push", limit: 20, window: 300 },
-  "/api/chat": { name: "chat", limit: 20, window: 60 },
   "/api/search": { name: "search", limit: 60, window: 60 },
 };
 
@@ -62,7 +61,7 @@ export async function onRequest(context) {
     response = jsonError(500, "internal_error", "서버 오류가 발생했습니다.");
   }
 
-  // 스트리밍(SSE) 응답의 body 는 건드리지 않고 헤더만 복사해 보안 헤더를 붙인다.
+  // 스트리밍 응답의 body 는 건드리지 않고 헤더만 복사해 보안 헤더를 붙인다.
   const headers = new Headers(response.headers);
   if (!headers.has("X-Content-Type-Options")) headers.set("X-Content-Type-Options", "nosniff");
   if (!headers.has("Referrer-Policy")) headers.set("Referrer-Policy", "strict-origin-when-cross-origin");

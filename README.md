@@ -19,7 +19,6 @@ GitHub Actions (크롤링 · 4단 에이전트 · 임베딩 · Web Push) ──�
 | --- | --- |
 | 📰 **오늘의 뉴스** | 크롤링 기사 중심 메인 화면 — 상단 필터 딱 2줄(카테고리 1줄 가로 스와이프 밑줄 탭 8종: LLM·신규모델 / 오픈소스·논문 / 코딩도구·IDE / 에이전트·MCP / 인프라·호스팅 / 로컬AI·하드웨어 / 보안·규제 / 활용·사례 + 전체, 날짜 드롭다운(오늘·어제·지난 날짜·전체, KST) × 정렬(최신순·인기순)), 첫 페이지 40건(최대 100) + 커서 무한 스크롤, 날짜별·카테고리별 건수 표시 |
 | 🔎 **하이브리드 검색** | D1 FTS5(BM25) top15 + Vectorize 시맨틱 top15 → RRF 병합 |
-| 💬 **RAG 뉴스 챗** | 기사 Top 5 를 근거로 Gemini 2.5 Flash 답변을 SSE 스트리밍으로 인용 |
 | 🔔 **Web Push · 텔레그램** | VAPID Web Push(아침 Top 5 + 속보), 90점+ 속보·크롤러 장애 텔레그램 경보 |
 | 🧩 **과장(Hype) 필터** | 실용 지수(1~10) vs 과장 지수(1~10), 무료/무료 티어/유료 배지, 난이도 배지 |
 | 🛠 **원클릭 스니펫** | 본문에서 검증된 CLI 명령·패키지·GitHub 저장소·MCP 설정 JSON 복사 |
@@ -29,7 +28,7 @@ GitHub Actions (크롤링 · 4단 에이전트 · 임베딩 · Web Push) ──�
 
 | # | 하드닝 포인트 | 구현 |
 | --- | --- | --- |
-| ① | **Functions CPU 10ms 방어** | Web Push 암호화·발송은 `scripts/pipeline/push_notify.py`(Actions, pywebpush). RRF 는 top15+top15 경량 병합(`functions/api/_lib/rrf.js`). RAG 챗봇은 SSE 패스스루(`functions/api/chat.js`) |
+| ① | **Functions CPU 10ms 방어** | Web Push 암호화·발송은 `scripts/pipeline/push_notify.py`(Actions, pywebpush). RRF 는 top15+top15 경량 병합(`functions/api/_lib/rrf.js`) |
 | ② | **KV 일 4회 배치 핫캐시 전용** | KV 쓰기는 `publisher.write_hot_cache()` 4키 × 4회 = 16회/일. Rate Limit 은 WAF 무료 규칙 + `caches.default` IP 버킷(`_lib/rate_limit.js`) |
 | ③ | **Workers AI Neurons 보존** | 배치 임베딩은 Gemini `text-embedding-004`(`pipeline/embeddings.py`), 실시간 질의만 Workers AI `bge-m3` 경로(`_lib/embed.js`) — 아래 "임베딩 공간 계약" 참고 |
 | ④ | **D1 Write Lock / 팽창 방지** | 조회수 DB 쓰기 없음. FTS5 `AFTER INSERT/UPDATE/DELETE` 3종 트리거(`db/schema.sql`). 90일 콜드 티어링 R2 아카이브(`pipeline/cold_tier.py`) |
@@ -73,11 +72,11 @@ ai-vibe-news/
 ├── functions/api/
 │   ├── _middleware.js                      # ② Cache API 레이트 리밋 + 보안 헤더
 │   ├── _lib/{http,serialize,rate_limit,embed,rrf,retrieval}.js
-│   ├── news.js  search.js  chat.js  vote.js  push.js  health.js
+│   ├── news.js  search.js  vote.js  push.js  health.js
 ├── public/
 │   ├── index.html  _headers  manifest.json  sw.js
 │   ├── css/style.css                       # 반응형 다크/라이트
-│   ├── js/{app,api,bookmarks,audio,chat,push}.js
+│   ├── js/{app,api,bookmarks,push}.js
 │   └── icons/icon.svg  icon-maskable.svg
 ├── wrangler.toml.example
 ├── .env.example
@@ -176,7 +175,7 @@ npx wrangler pages secret put VAPID_PUBLIC_KEY --project-name ai-vibe-news
 | Secret | `CLOUDFLARE_ACCOUNT_ID` | Cloudflare 계정 ID |
 | Secret | `D1_DATABASE_ID` | D1 database id |
 | Secret | `KV_NAMESPACE_ID` | KV namespace id |
-| Secret | `GEMINI_API_KEY` | Google AI Studio 무료 키 (요약 + 임베딩 + RAG 챗) |
+| Secret | `GEMINI_API_KEY` | Google AI Studio 무료 키 (요약 + 임베딩) |
 | Secret | `GROQ_API_KEY` | (권장) 1차 폴백 |
 | Secret | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | (선택) 속보·장애 경보 |
 | Secret | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Web Push (`npx web-push generate-vapid-keys` 로 생성) |
@@ -204,7 +203,6 @@ npx wrangler pages secret put VAPID_PUBLIC_KEY --project-name ai-vibe-news
 | --- | --- | --- |
 | GET | `/api/news?category=&sort=latest\|score\|trending&cursor=&limit=&tag=&source=&tier=` | 피드(기본 정렬 `latest`, 필터 없는 첫 페이지는 KV 핫캐시) |
 | GET | `/api/search?q=&category=&from=&to=&limit=` | FTS5 + Vectorize 하이브리드 RRF 검색 |
-| POST | `/api/chat` | `{question, history?}` → SSE(`event: sources` → Gemini 패스스루 → `event: done`) |
 | POST | `/api/vote` | `{article_id, turnstile_token}` — Turnstile 필수, IP 해시 원장 중복 방지 |
 | GET/POST/DELETE | `/api/push` | VAPID 공개키 조회 / 구독 저장 / 구독 해제 (발송은 Actions) |
 | GET | `/api/health` | 소스별 Circuit 상태 · 마지막 실행 · 기사 수 · Turnstile 공개키 |
