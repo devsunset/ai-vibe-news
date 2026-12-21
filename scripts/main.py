@@ -191,11 +191,22 @@ async def fetch_all(sources: list[dict[str, Any]], client: Any, etag_store: ETag
     for source in sources:
         breaker.register(source)
 
+    # Google News 쿼리 소스가 여러 개면 동시 요청이 429(Too Many Requests)로 제한될 수 있어
+    # 같은 호스트(News) 요청만 0.8초 간격으로 순차 출발시킨다(소스별 타임아웃 밖의 대기).
+    google_news_order: dict[str, int] = {}
+    for source in sources:
+        if "news.google.com/" in str(source.get("url") or ""):
+            google_news_order[source["id"]] = len(google_news_order)
+    google_news_stagger_s = 0.8
+
     async def _one(source: dict[str, Any]) -> tuple[str, str, list[RawItem], str, int | None]:
         sid = source["id"]
         skip, reason = breaker.should_skip(sid)
         if skip:
             return sid, "skipped", [], reason, None
+        stagger_idx = google_news_order.get(sid, 0)
+        if stagger_idx > 0:
+            await asyncio.sleep(google_news_stagger_s * stagger_idx)
         try:
             result = await asyncio.wait_for(
                 fetch_source(source, client, etag_store, max_items=max_items),

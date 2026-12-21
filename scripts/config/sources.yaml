@@ -298,15 +298,17 @@ sources:
     url: "https://blog.langchain.dev/rss/"
 
   # --- 국내 테크 블로그 (2026-12-21 HTTP 200 · feedparser 파싱·기사 1건 이상 검증) ---
+  # 요즘IT 공식 피드(yozm.wishket.com/magazine/feed/)는 GitHub Actions IP 에서 HTTP 405 를
+  # 반환해(2회 연속 확인) Google News site: 쿼리로 대체 (2026-12-21 HTTP 200 · 파싱 성공).
   - id: yozm_it
-    name: 요즘IT
+    name: Google News (요즘IT)
     type: rss
-    tier: 2
-    weight: 20
+    tier: 3
+    weight: 19
     category: coding
     lang: ko
     enabled: true
-    url: "https://yozm.wishket.com/magazine/feed/"
+    url: "https://news.google.com/rss/search?q=site:yozm.wishket.com+when:7d&hl=ko&gl=KR&ceid=KR:ko"
 
   - id: kakao_tech
     name: 카카오 테크 블로그
@@ -348,6 +350,16 @@ sources:
     lang: en
     enabled: true
     url: "https://ollama.com/blog/rss.xml"
+
+  - id: mistral_ai
+    name: Mistral AI Blog
+    type: rss
+    tier: 2
+    weight: 23
+    category: llm
+    lang: en
+    enabled: true
+    url: "https://mistral.ai/rss.xml"
 
   - id: aws_ml_blog
     name: AWS Machine Learning Blog
@@ -472,6 +484,27 @@ sources:
     lang: en
     enabled: true
     url: "https://news.google.com/rss/search?q=%22Meta+AI%22+OR+%22Llama%22+when:2d&hl=en-US&gl=US&ceid=US:en"
+
+  # --- 메이저 AI 랩 보강: xAI(Grok) · DeepSeek (2026-12-21 Google News 피드 200 OK · 파싱 성공) ---
+  - id: google_news_xai
+    name: Google News (xAI·Grok)
+    type: rss
+    tier: 3
+    weight: 22
+    category: llm
+    lang: en
+    enabled: true
+    url: "https://news.google.com/rss/search?q=%22xAI%22+OR+%22Grok%22+when:2d&hl=en-US&gl=US&ceid=US:en"
+
+  - id: google_news_deepseek
+    name: Google News (DeepSeek)
+    type: rss
+    tier: 3
+    weight: 22
+    category: opensource
+    lang: en
+    enabled: true
+    url: "https://news.google.com/rss/search?q=%22DeepSeek%22+when:2d&hl=en-US&gl=US&ceid=US:en"
 
   # --- 국내 AI 미디어 / Google News 한국어 쿼리 (2026-12-21 검증) ---
   - id: ai_times

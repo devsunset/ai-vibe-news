@@ -362,7 +362,7 @@ class SourceConfigTest(unittest.TestCase):
             if s["type"] not in {"hn_algolia", "hf_papers", "hf_models", "github_trending"}:
                 self.assertTrue(str(s.get("url") or "").startswith("https://"), s["id"])
         enabled = [s for s in sources if s.get("enabled", True)]
-        self.assertGreaterEqual(len(enabled), 46)
+        self.assertGreaterEqual(len(enabled), 49)
 
     def test_new_sources_and_meta_feed_replacement(self):
         by_id = {s["id"]: s for s in self._load_sources()}
@@ -371,7 +371,8 @@ class SourceConfigTest(unittest.TestCase):
             "cursor_changelog": "coding", "ollama_blog": "local", "aws_ml_blog": "infra",
             "gh_mcp_servers": "agent", "gh_vllm": "opensource", "ai_times": "cases",
             "google_news_kr_vibe": "coding", "google_news_kr_local": "local",
-            "google_news_kr_security": "security",
+            "google_news_kr_security": "security", "google_news_xai": "llm",
+            "mistral_ai": "llm", "google_news_deepseek": "opensource",
         }
         for sid, category in expected.items():
             self.assertIn(sid, by_id)
@@ -381,6 +382,10 @@ class SourceConfigTest(unittest.TestCase):
         self.assertIn("news.google.com/rss/search", meta["url"])
         self.assertNotIn("ai.meta.com", meta["url"])
         self.assertEqual(meta["category"], "llm")
+        # 요즘IT 직접 피드는 GitHub Actions 에서 405 → Google News site: 쿼리로 대체 유지
+        self.assertIn("news.google.com/rss/search", by_id["yozm_it"]["url"])
+        self.assertIn("site:yozm.wishket.com", by_id["yozm_it"]["url"])
+        self.assertEqual(by_id["mistral_ai"]["url"], "https://mistral.ai/rss.xml")
 
 
 if __name__ == "__main__":
