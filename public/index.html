@@ -56,10 +56,28 @@
           <div id="category-tabs" class="category-tabs" role="tablist" aria-label="카테고리"></div>
         </div>
         <div class="filter-controls">
-          <label class="date-pick">
-            <span class="sr-only">날짜 선택</span>
-            <select id="date-select" aria-label="날짜 선택"></select>
-          </label>
+          <div id="date-picker" class="date-picker">
+            <button id="date-trigger" class="date-trigger" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="date-popover" aria-label="날짜 선택">
+              <span id="date-trigger-label" class="date-trigger-label">📅 오늘</span>
+              <span class="filter-caret" aria-hidden="true">▾</span>
+            </button>
+            <div id="date-popover" class="date-popover hidden" role="dialog" aria-modal="false" aria-label="날짜 선택 달력">
+              <div class="cal-head">
+                <button id="cal-prev" class="cal-nav" type="button" aria-label="이전 달">‹</button>
+                <strong id="cal-title" class="cal-title"></strong>
+                <button id="cal-next" class="cal-nav" type="button" aria-label="다음 달">›</button>
+              </div>
+              <div class="cal-quick">
+                <button id="cal-today" class="cal-quick-btn" type="button">오늘</button>
+                <button id="cal-yesterday" class="cal-quick-btn" type="button">어제</button>
+                <button id="cal-all" class="cal-quick-btn" type="button">전체 보기</button>
+              </div>
+              <div class="cal-weekdays" aria-hidden="true">
+                <span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span>
+              </div>
+              <div id="cal-grid" class="cal-grid" role="grid" aria-labelledby="cal-title"></div>
+            </div>
+          </div>
           <label class="sort-pick">
             <span class="sr-only">정렬</span>
             <select id="sort-select" aria-label="정렬">

@@ -205,6 +205,69 @@ img, svg, canvas { max-width: 100%; }
 }
 .date-pick select:focus, .sort-pick select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 
+/* ---------- 날짜 선택: 커스텀 달력 팝오버 ---------- */
+.date-picker { position: relative; min-width: 0; }
+.date-trigger {
+  appearance: none; -webkit-appearance: none;
+  width: 100%; min-width: 0; min-height: 36px;
+  display: inline-flex; align-items: center; justify-content: space-between; gap: 6px;
+  border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--surface); color: var(--ink);
+  padding: 0 8px 0 10px; font-size: 0.82rem; font-weight: 600;
+  text-align: left; white-space: nowrap;
+}
+.date-trigger:hover { border-color: var(--border-strong); }
+.date-trigger:focus-visible, .date-trigger[aria-expanded="true"] { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+.date-trigger-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.filter-caret { flex: 0 0 auto; color: var(--muted); font-size: 0.72rem; transition: transform 0.16s ease; }
+.date-trigger[aria-expanded="true"] .filter-caret { transform: rotate(180deg); }
+.date-popover {
+  position: absolute; top: calc(100% + 6px); left: 0; z-index: 60;
+  width: min(320px, calc(100vw - 24px));
+  background: var(--surface); color: var(--ink);
+  border: 1px solid var(--border-strong); border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14);
+  padding: 12px;
+}
+html[data-theme="dark"] .date-popover { box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55); }
+.cal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cal-title { font-size: 0.9rem; font-weight: 700; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.cal-nav {
+  appearance: none; -webkit-appearance: none;
+  width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--border); border-radius: 8px; background: transparent; color: var(--muted);
+  font-size: 1rem; line-height: 1; padding: 0;
+}
+.cal-nav:hover { color: var(--ink); border-color: var(--border-strong); background: var(--surface-2); }
+.cal-quick { display: flex; gap: 6px; margin: 10px 0 8px; }
+.cal-quick-btn {
+  appearance: none; -webkit-appearance: none;
+  flex: 1 1 0; min-height: 30px; padding: 0 8px;
+  border: 1px solid var(--border); border-radius: 999px; background: transparent;
+  color: var(--muted); font-size: 0.76rem; font-weight: 600; white-space: nowrap;
+}
+.cal-quick-btn:hover { color: var(--ink); border-color: var(--border-strong); background: var(--surface-2); }
+.cal-weekdays { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; margin-bottom: 2px; }
+.cal-weekdays span { text-align: center; font-size: 0.68rem; font-weight: 600; color: var(--faint); padding: 2px 0; }
+.cal-weekdays span:first-child { color: var(--bad); }
+.cal-weekdays span:last-child { color: var(--accent); }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.cal-blank { min-height: 42px; }
+.cal-day {
+  appearance: none; -webkit-appearance: none;
+  min-height: 42px; padding: 4px 0; border: 1px solid transparent; border-radius: 8px;
+  background: transparent; color: var(--ink-soft);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  font-size: 0.82rem; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums;
+}
+.cal-day:hover { background: var(--surface-2); border-color: var(--border); }
+.cal-day:not(.has-articles) { color: var(--faint); font-weight: 500; }
+.cal-day.is-today { border-color: var(--accent); color: var(--accent); }
+.cal-day.is-selected { background: var(--ink); border-color: var(--ink); color: var(--bg); font-weight: 700; }
+.cal-day.is-selected .cal-day-count { color: var(--bg); opacity: 0.85; }
+.cal-day-count { font-size: 0.6rem; font-weight: 600; line-height: 1; color: var(--accent); }
+.cal-day:not(.has-articles) .cal-day-count { display: none; }
+
 /* ---------- 섹션 헤드 ---------- */
 .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .section-head h2 { margin: 0; font-size: 1.1rem; font-weight: 700; letter-spacing: -0.02em; }
@@ -411,6 +474,9 @@ img, svg, canvas { max-width: 100%; }
     gap: 6px; justify-content: stretch;
   }
   .date-pick select, .sort-pick select { min-height: 40px; font-size: 0.85rem; padding: 0 6px; }
+  .date-trigger { min-height: 40px; font-size: 0.85rem; padding: 0 8px 0 10px; }
+  .date-popover { width: min(320px, calc(100vw - 24px)); padding: 10px; }
+  .cal-day { min-height: 44px; }
   .article-item { padding: 18px 0; }
   .article-title { font-size: 1.1rem; }
   .article-summary { font-size: 0.92rem; }

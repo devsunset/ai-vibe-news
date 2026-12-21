@@ -69,6 +69,11 @@ const state = {
     list: [],
     loaded: false,
   },
+  calendar: {
+    open: false,
+    year: 0,
+    month: 0,
+  },
   turnstileSiteKey: null,
   turnstileScriptPromise: null,
 };
@@ -167,8 +172,6 @@ function dateEntry(dateStr) {
   return null;
 }
 
-const ALL_DATES_VALUE = "all";
-
 function categoryLabel(key) {
   const normalized = normalizeCategoryKey(key, "");
   if (normalized) return CATEGORY_LABELS[normalized];
@@ -213,41 +216,137 @@ function currentScopeTotals() {
   return allDateTotals();
 }
 
-function dateOptionLabel(prefix, count) {
-  return prefix + " (" + (Number(count) || 0) + ")";
+// ---------------------------------------------------------------------------
+// 날짜 선택: 네이티브 select 대신 커스텀 달력 팝오버
+// ---------------------------------------------------------------------------
+function dateTotal(dateStr) {
+  const entry = dateEntry(dateStr);
+  return entry ? Number(entry.total) || 0 : 0;
 }
 
-function renderDateSelect() {
-  const select = $("date-select");
-  if (!select) return;
-  const today = state.dates.today;
-  const yesterday = state.dates.yesterday;
-  const entryToday = dateEntry(today);
-  const entryYesterday = dateEntry(yesterday);
-  const all = allDateTotals();
-  const options = [
-    { value: today, label: dateOptionLabel("오늘", entryToday ? entryToday.total : 0) },
-    { value: yesterday, label: dateOptionLabel("어제", entryYesterday ? entryYesterday.total : 0) },
-  ];
-  // 기사가 있는 지난 날짜는 날짜 선택 드롭다운에 YYYY-MM-DD (N) 형식으로 보여준다.
-  const extras = (state.dates.list || [])
-    .filter((row) => row && row.date !== today && row.date !== yesterday && Number(row.total) > 0);
-  for (let i = 0; i < extras.length; i++) {
-    const row = extras[i];
-    options.push({ value: row.date, label: dateOptionLabel(row.date, row.total) });
+function renderDateTrigger() {
+  const label = $("date-trigger-label");
+  if (!label) return;
+  const mode = state.feed.dateMode;
+  const date = state.feed.date || "";
+  let text = "";
+  if (mode === "all" || !date) {
+    text = "📅 전체 (" + allDateTotals().total + ")";
+  } else {
+    let prefix = "";
+    if (date === state.dates.today) prefix = "오늘 · ";
+    else if (date === state.dates.yesterday) prefix = "어제 · ";
+    text = "📅 " + prefix + date + " (" + dateTotal(date) + ")";
   }
-  options.push({ value: ALL_DATES_VALUE, label: dateOptionLabel("전체", all.total) });
+  label.textContent = text;
+  label.title = text;
+}
 
-  select.replaceChildren();
-  for (let i = 0; i < options.length; i++) {
-    select.appendChild(el("option", { value: options[i].value, text: options[i].label }));
+function pad2(n) {
+  return String(n).padStart(2, "0");
+}
+
+function dateKeyOf(year, month, day) {
+  return year + "-" + pad2(month + 1) + "-" + pad2(day);
+}
+
+function renderCalendar() {
+  const grid = $("cal-grid");
+  const title = $("cal-title");
+  if (!grid || !title) return;
+  const year = state.calendar.year;
+  const month = state.calendar.month;
+  title.textContent = year + "년 " + (month + 1) + "월";
+  grid.replaceChildren();
+
+  const firstWeekday = new Date(Date.UTC(year, month, 1)).getUTCDay();
+  const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  for (let i = 0; i < firstWeekday; i++) grid.appendChild(el("span", { class: "cal-blank", "aria-hidden": "true" }));
+
+  const selected = state.feed.dateMode === "all" ? "" : state.feed.date || "";
+  for (let day = 1; day <= daysInMonth; day++) {
+    const key = dateKeyOf(year, month, day);
+    const count = dateTotal(key);
+    const isToday = key === state.dates.today;
+    const isSelected = key === selected;
+    const classes = ["cal-day"];
+    if (count > 0) classes.push("has-articles");
+    if (isToday) classes.push("is-today");
+    if (isSelected) classes.push("is-selected");
+    grid.appendChild(
+      el(
+        "button",
+        {
+          class: classes.join(" "),
+          type: "button",
+          role: "gridcell",
+          dataset: { date: key },
+          "aria-selected": isSelected ? "true" : "false",
+          "aria-current": isToday ? "date" : null,
+          "aria-label": year + "년 " + (month + 1) + "월 " + day + "일" + (count > 0 ? ", 기사 " + count + "건" : ", 기사 없음"),
+          onClick: () => {
+            let mode = "custom";
+            if (key === state.dates.today) mode = "today";
+            else if (key === state.dates.yesterday) mode = "yesterday";
+            closeCalendar();
+            selectDate(key, mode);
+          },
+        },
+        [el("span", { class: "cal-day-num", text: String(day) }), el("span", { class: "cal-day-count", text: String(count) })]
+      )
+    );
   }
-  const selected = state.feed.dateMode === "all" ? ALL_DATES_VALUE : state.feed.date || "";
-  if (selected) {
-    const exists = options.some((opt) => opt.value === selected);
-    if (!exists) select.appendChild(el("option", { value: selected, text: selected }));
-    select.value = selected;
-  }
+}
+
+// 모바일을 포함해 팝오버가 뷰포트 밖으로 나가지 않도록 가로 위치를 보정한다.
+function positionCalendarPopover() {
+  const popover = $("date-popover");
+  if (!popover || popover.classList.contains("hidden")) return;
+  popover.style.left = "0px";
+  const rect = popover.getBoundingClientRect();
+  const margin = 8;
+  let shift = 0;
+  if (rect.right > window.innerWidth - margin) shift -= rect.right - (window.innerWidth - margin);
+  if (rect.left + shift < margin) shift += margin - (rect.left + shift);
+  popover.style.left = Math.round(shift) + "px";
+}
+
+function openCalendar() {
+  const popover = $("date-popover");
+  const trigger = $("date-trigger");
+  if (!popover || !trigger) return;
+  const base = state.feed.date && state.feed.dateMode !== "all" ? state.feed.date : state.dates.today;
+  const m = /^(\d{4})-(\d{2})-\d{2}$/.exec(base || "");
+  const now = new Date(Date.now() + KST_OFFSET_MS);
+  state.calendar.year = m ? Number(m[1]) : now.getUTCFullYear();
+  state.calendar.month = m ? Number(m[2]) - 1 : now.getUTCMonth();
+  state.calendar.open = true;
+  renderCalendar();
+  popover.classList.remove("hidden");
+  trigger.setAttribute("aria-expanded", "true");
+  positionCalendarPopover();
+}
+
+function closeCalendar() {
+  const popover = $("date-popover");
+  const trigger = $("date-trigger");
+  if (!popover || popover.classList.contains("hidden")) return;
+  popover.classList.add("hidden");
+  state.calendar.open = false;
+  if (trigger) trigger.setAttribute("aria-expanded", "false");
+}
+
+function toggleCalendar() {
+  const popover = $("date-popover");
+  if (popover && !popover.classList.contains("hidden")) closeCalendar();
+  else openCalendar();
+}
+
+function shiftCalendarMonth(delta) {
+  const d = new Date(Date.UTC(state.calendar.year, state.calendar.month + delta, 1));
+  state.calendar.year = d.getUTCFullYear();
+  state.calendar.month = d.getUTCMonth();
+  renderCalendar();
 }
 
 // 탭이 가로로 넘칠 때만 오른쪽 끝 페이드 힌트를 보여준다(끝까지 스크롤하면 사라짐).
@@ -306,7 +405,7 @@ function renderCategoryTabs() {
 function selectDate(dateStr, mode) {
   state.feed.date = dateStr || "";
   state.feed.dateMode = mode;
-  renderDateSelect();
+  renderDateTrigger();
   renderCategoryTabs();
   if (state.view === "feed") loadFeed(true);
 }
@@ -349,14 +448,18 @@ async function loadDates() {
     }
     if (state.feed.dateMode === "today" && state.feed.date !== state.dates.today) {
       state.feed.date = state.dates.today;
-      renderDateSelect();
+      renderDateTrigger();
       renderCategoryTabs();
       if (state.view === "feed") loadFeed(true);
       return;
     }
-    renderDateSelect();
+    renderDateTrigger();
     renderCategoryTabs();
     updateFeedHeading();
+    if (state.calendar.open) {
+      renderCalendar();
+      positionCalendarPopover();
+    }
   } catch (err) {
     // 날짜 인덱스를 못 불러와도 기사 목록은 그대로 동작한다.
   }
@@ -1093,7 +1196,10 @@ function initEvents() {
       new ResizeObserver(updateCategoryTabFade).observe(tabContainer);
     }
   }
-  window.addEventListener("resize", updateCategoryTabFade);
+  window.addEventListener("resize", () => {
+    updateCategoryTabFade();
+    positionCalendarPopover();
+  });
 
   const sortSelect = $("sort-select");
   if (sortSelect) {
@@ -1103,21 +1209,44 @@ function initEvents() {
     });
   }
 
-  const dateSelect = $("date-select");
-  if (dateSelect) {
-    dateSelect.addEventListener("change", () => {
-      const value = dateSelect.value;
-      if (!value) return;
-      if (value === ALL_DATES_VALUE) {
-        selectDate("", "all");
-        return;
-      }
-      let mode = "custom";
-      if (value === state.dates.today) mode = "today";
-      else if (value === state.dates.yesterday) mode = "yesterday";
-      selectDate(value, mode);
+  const dateTrigger = $("date-trigger");
+  if (dateTrigger) {
+    dateTrigger.addEventListener("click", (event) => {
+      event.stopPropagation();
+      toggleCalendar();
     });
   }
+  const calPrev = $("cal-prev");
+  if (calPrev) calPrev.addEventListener("click", () => shiftCalendarMonth(-1));
+  const calNext = $("cal-next");
+  if (calNext) calNext.addEventListener("click", () => shiftCalendarMonth(1));
+  const calToday = $("cal-today");
+  if (calToday) {
+    calToday.addEventListener("click", () => {
+      closeCalendar();
+      selectDate(state.dates.today, "today");
+    });
+  }
+  const calYesterday = $("cal-yesterday");
+  if (calYesterday) {
+    calYesterday.addEventListener("click", () => {
+      closeCalendar();
+      selectDate(state.dates.yesterday, "yesterday");
+    });
+  }
+  const calAll = $("cal-all");
+  if (calAll) {
+    calAll.addEventListener("click", () => {
+      closeCalendar();
+      selectDate("", "all");
+    });
+  }
+  document.addEventListener("click", (event) => {
+    const picker = $("date-picker");
+    if (!picker) return;
+    if (picker.contains(event.target)) return;
+    closeCalendar();
+  });
 
   const loadMoreBtn = $("load-more");
   if (loadMoreBtn) {
@@ -1181,6 +1310,12 @@ function initEvents() {
         const toggle = $("chat-toggle");
         if (toggle) toggle.setAttribute("aria-expanded", "false");
       }
+      const popover = $("date-popover");
+      if (popover && !popover.classList.contains("hidden")) {
+        closeCalendar();
+        const trigger = $("date-trigger");
+        if (trigger) trigger.focus();
+      }
     }
   });
 
@@ -1206,7 +1341,7 @@ function init() {
 
   initPushButton({ button: $("push-toggle"), onToast: showToast });
 
-  renderDateSelect();
+  renderDateTrigger();
   renderCategoryTabs();
   onRouteChange();
   loadDates();
