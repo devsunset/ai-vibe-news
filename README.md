@@ -15,30 +15,107 @@ GitHub Actions (크롤링 · 4단 에이전트 · 임베딩) ──► Cloudflar
 
 ## 1. 핵심 기능
 
-| 기능 | 설명 |
-| --- | --- |
-| 📰 **오늘의 뉴스** | 크롤링 기사 중심 메인 화면 — 상단 필터 딱 2줄: **1줄 카테고리 밑줄 탭 9종**(`llm` LLM·신규모델 / `opensource` 오픈소스·논문 / `coding` 코딩도구·IDE / `agent` 에이전트·MCP / `infra` 인프라·호스팅 / `local` 로컬AI·하드웨어 / `security` 보안·규제 / `cases` 활용·사례 / `youtube` 유튜브 + 전체, 좁은 화면은 가로 스와이프)과 **커스텀 달력 팝오버**(월 이동, 오늘·어제·전체 보기 빠른 선택, 기사가 있는 날 점 표시·건수 툴팁, KST 기준) × **`[최신순 \| 인기순]` 세그먼트 토글**, 첫 페이지 40건(최대 100) + 커서 기반 `기사 더 보기` |
-| 🗂 **기사 카드 구조** | 메타(번호·카테고리[클릭 시 해당 카테고리 필터]·출처·상대 시간·`완전 무료`/`무료 티어`/`유료` 배지) → **제목** → 유튜브 카드는 제목 앞 **`쇼츠`/`영상` 배지**(`/shorts/` 링크로 구분), 일반 기사는 **`원문 보기 ↗` + 원문 제목** → **`핵심 한줄 요약`**(2줄) → **`3줄 요약`** → **`바로 해볼 것`** → `#태그` 칩(클릭 시 검색) → (관련 출처가 있을 때만 접이식 목록) → 액션 버튼 **`북마크` · `유용해요` · `링크 복사`**. 패키지·저장소·명령어 같은 개발 정보 박스는 표시하지 않는다 |
-| 🔎 **하이브리드 검색** | D1 FTS5(BM25) top15 + Vectorize 시맨틱 top15 → RRF 병합 (`#/search?q=`) |
-| 👤 **회원가입 · 로그인** | 이메일/비밀번호 계정(`users` 테이블, `role` = `user`/`admin`), PBKDF2-SHA256 해시, HMAC-SHA256 서명 세션 쿠키(`aivn_session`, HttpOnly·Secure·SameSite=Lax·7일) |
-| 🔖 **북마크 & 내 메모** | 비로그인 시 localStorage 저장 + JSON 내보내기/가져오기. **로그인 시 D1 클라우드 북마크(`user_bookmarks`)로 자동 병합·동기화** — 로그인 상태의 저장·삭제는 즉시 서버 반영, 로그아웃 시 로컬 상태 초기화. **북마크 화면에도 필터 2줄**: 9종 카테고리 밑줄 탭(건수 표시) + 커스텀 달력 팝오버(기본 **전체 보기**, 날짜 선택 시 해당 날짜 북마크만) × `[최신순 \| 인기순]`으로 즉시 필터링되고, 북마크마다 **내 메모**를 입력·수정할 수 있다 |
-| 🛡 **관리자 상태 모니터링** | `role = 'admin'` 계정으로 로그인했을 때만 상단 메뉴에 **`상태`** 탭이 나타나 `#/admin`(또는 `#/status`)에서 배치 요약·소스별 Circuit 상태·마지막 배치·기사 수를 표시(`/api/admin/status`). 비로그인·일반 사용자는 메뉴가 보이지 않고 경로 접근 시 `#/feed`로 이동 |
-| ⚙️ **관리자 동적 소스 관리** | `#/admin`에서 D1 `crawl_sources` 소스를 추가·수정·켜기/끄기·삭제(`GET/POST/PATCH/DELETE /api/admin/sources`, 모두 관리자 전용). 유튜브 `@핸들`·채널 URL을 입력하면 서버가 `channel_id(UC…)`를 추출해 `feeds/videos.xml` RSS URL로 자동 변환한다. 소스 표에는 유형 뱃지(무채색 `YOUTUBE`·`RSS`·`GITHUB` 등)와 이름·URL이 표시되고, **분류(전체+9종)·상태(전체·정상·오류·비활성) 칩 필터**(데스크톱 1줄 정렬, 좁은 화면은 가로 스크롤)로 조회한다. 크롤러는 D1 환경변수가 있으면 `crawl_sources`의 `enabled=1` 소스를 우선 사용하고 비어 있거나 `--dry-run`이면 `sources.yaml`로 폴백 |
-| 🔔 **텔레그램 알림** | 90점+ 속보·크롤러 장애 텔레그램 경보(`pipeline/notifier.py`) |
-| 🎯 **점수 · 가격 배지** | 실용 지수·과장 지수(1~10)는 백엔드 복합 점수(`scorer.py`)에 반영되어 `인기순` 정렬(투표수·점수)에 쓰이고, 카드에는 `완전 무료`·`무료 티어`·`유료` 가격 배지가 표시된다 |
+### 📰 오늘의 뉴스
+
+- 크롤링 기사 중심 메인 화면 — 상단 필터는 딱 2줄
+- **1줄 카테고리 밑줄 탭 9종 + `전체`**: `llm` LLM·신규모델 / `opensource` 오픈소스·논문 / `coding` 코딩도구·IDE / `agent` 에이전트·MCP / `infra` 인프라·호스팅 / `local` 로컬AI·하드웨어 / `security` 보안·규제 / `cases` 활용·사례 / `youtube` 유튜브 (좁은 화면은 가로 스와이프)
+- **커스텀 달력 팝오버** (KST 기준): 월 이동, `오늘`·`어제`·`전체 보기` 빠른 선택, 기사가 있는 날은 점 표시·정확한 건수는 툴팁
+- **`최신순 | 인기순` 세그먼트 토글** — 첫 페이지 40건(최대 100), 커서 기반 `기사 더 보기`
+
+### 🗂️ 기사 카드 구조
+
+- **메타 줄**: 번호 · 카테고리(클릭 시 해당 카테고리 필터) · 출처 · 상대 시간 · `완전 무료`/`무료 티어`/`유료` 배지
+- **제목**: 한국어 제목. 유튜브 카드는 제목 앞에 `쇼츠`/`영상` 배지(`/shorts/` 링크로 구분)
+- **원문 줄**(유튜브 제외): `원문 보기 ↗` + 원문 제목
+- **`핵심 한줄 요약`**(2줄) → **`3줄 요약`** → **`바로 해볼 것`**
+- **`#태그` 칩**(클릭 시 검색) → 관련 출처가 있을 때만 접이식 목록
+- **액션 버튼**: `북마크` · `유용해요` · `링크 복사`
+- 패키지·저장소·명령어 같은 개발 정보 박스는 표시하지 않는다
+
+### 🔍 하이브리드 검색
+
+- D1 FTS5(BM25) top15 + Vectorize 시맨틱 top15 → RRF 병합 (`#/search?q=`)
+
+### 👤 회원가입 · 로그인
+
+- 이메일/비밀번호 계정(`users` 테이블, `role` = `user`/`admin`), 비밀번호는 PBKDF2-SHA256 해시로만 저장
+- HMAC-SHA256 서명 세션 쿠키 `aivn_session` (`HttpOnly · Secure · SameSite=Lax · 7일`)
+
+### 🔖 북마크 & 내 메모
+
+- 비로그인 시 localStorage 저장 + JSON 내보내기/가져오기
+- **로그인 시 D1 클라우드 북마크(`user_bookmarks`)로 자동 병합·동기화** — 로그인 상태의 저장·삭제는 즉시 서버 반영, 로그아웃 시 로컬 상태 초기화
+- **북마크 화면 필터 2줄**: 9종 카테고리 밑줄 탭(탭에는 이름만 표시하고 건수는 표시하지 않음 — 현재 날짜 범위에 북마크가 없는 카테고리는 흐리게 표시) + 커스텀 달력 팝오버(기본 **전체 보기**, 날짜 선택 시 해당 날짜 북마크만) × `최신순 | 인기순` 세그먼트 토글
+- 필터 변경 시 즉시 반영되고, 북마크 삭제·추가 시 현재 필터와 요약 건수도 바로 갱신
+- 북마크마다 **내 메모** 입력·수정 및 `삭제`
+
+### 🛡️ 관리자 상태 모니터링
+
+- `role = 'admin'` 계정으로 로그인했을 때만 상단 메뉴에 **`상태`** 탭이 나타난다
+- `#/admin`(또는 `#/status`)에서 요약 카드 4개(전체 상태 · 누적 기사 · 최근 24시간 신규 · 마지막 배치)와 소스별 수집 상태 표(유형 뱃지·이름·URL·분류·상태·연속 실패·마지막 성공·HTTP 상태)를 표시(`/api/admin/status`)
+- 비로그인·일반 사용자는 메뉴가 보이지 않고 경로 접근 시 `#/feed`로 이동
+
+### ⚙️ 관리자 동적 소스 관리
+
+- `#/admin`에서 D1 `crawl_sources` 소스를 추가·수정·켜기/끄기·삭제(`GET/POST/PATCH/DELETE /api/admin/sources`, 모두 관리자 전용)
+- 유튜브 `@핸들`·채널 URL을 입력하면 서버가 `channel_id(UC…)`를 추출해 `feeds/videos.xml` RSS URL로 자동 변환
+- 소스 표에는 유형 뱃지(무채색 `YOUTUBE`·`RSS`·`GITHUB` 등)와 이름·URL이 표시되고, **분류(전체+9종)·상태(전체·정상·오류·비활성) 칩 필터**(건수 표시, 데스크톱 1줄 정렬·좁은 화면은 가로 스크롤)로 조회
+- 크롤러는 D1 환경변수가 있으면 `crawl_sources`의 `enabled=1` 소스를 우선 사용하고, 비어 있거나 `--dry-run`이면 `sources.yaml`로 폴백
+
+### 🔔 텔레그램 알림
+
+- 90점+ 속보·크롤러 장애 텔레그램 경보(`pipeline/notifier.py`)
+
+### 🎯 점수 · 가격 배지
+
+- 실용 지수·과장 지수(1~10)는 백엔드 복합 점수(`scorer.py`)에 반영되어 `인기순` 정렬(투표수·점수)에 쓰인다
+- 카드에는 `완전 무료`·`무료 티어`·`유료` 가격 배지가 표시된다
 
 ## 2. 프로덕션 하드닝 (코드 반영 위치)
 
-| # | 하드닝 포인트 | 구현 |
-| --- | --- | --- |
-| ① | **Functions CPU 10ms 방어** | RRF 는 top15+top15 경량 병합(`functions/api/_lib/rrf.js`). 비밀번호 해시는 Web Crypto PBKDF2-SHA256 **10,000회** + 16바이트 랜덤 솔트(`_lib/auth.js`) |
-| ② | **KV 일 4회 배치 핫캐시 전용** | KV 쓰기는 `publisher.write_hot_cache()` 4키 × 4회 = 16회/일. Rate Limit 은 WAF 무료 규칙 + `caches.default` IP 버킷(`_lib/rate_limit.js`) |
-| ③ | **Workers AI Neurons 보존** | 임베딩은 `EMBEDDING_SPACE` 하나로 배치·질의를 같은 공간에 묶는다. 현재 기본값 **`bge-m3-1024`** — 배치·질의 모두 `@cf/baai/bge-m3`(1024차원, 질의 `env.AI.run`, 배치 REST). 과거 `gemini-768`(Gemini `text-embedding-004`, 768차원)은 해당 모델 서비스 종료(404)로 더 이상 사용하지 않는다 |
-| ④ | **D1 Write Lock / 팽창 방지** | 조회수 DB 쓰기 없음. FTS5 `AFTER INSERT/UPDATE/DELETE` 3종 트리거(`db/schema.sql`). 90일 콜드 티어링 R2 아카이브(`pipeline/cold_tier.py`). 사용자 쓰기는 회원가입·북마크 토글·투표로 한정 |
-| ⑤ | **AI Slopsquatting 방어** | 파이프라인이 추출한 CLI·패키지·URL 스니펫은 전부 원문 Exact/Regex 교차 검증을 통과한 것만 저장(`pipeline/extractor.py`). 화면에는 스니펫 박스를 표시하지 않는다 |
-| ⑥ | **Git 코드/데이터 분리** | 수집 결과는 Cloudflare REST API 로 직접 적재. `concurrency` 그룹 락 + `INSERT OR IGNORE`(url_hash) 멱등성 |
-| ⑦ | **크롤링 Circuit Breaker** | `asyncio` 병렬 + 소스별 8s 타임아웃 + `source_health` 3회 연속 실패 시 `OPEN` 격리 + 텔레그램 경보(`pipeline/circuit_breaker.py`) |
-| ⑧ | **인증·권한 분리** | 비밀번호는 PBKDF2-SHA256(`salt_hex:hash_hex`)만 저장. 세션은 HMAC-SHA256 서명 토큰을 `HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=604800` 쿠키로 발급하고 요청마다 D1 `users` 행에서 최신 `role` 을 확인. `/api/admin/status` 는 미인증 401·일반 사용자 403, 공개 `/api/health` 는 `{ status, turnstile_site_key }` 최소 정보만 반환 |
+### ① Functions CPU 10ms 방어
+
+- RRF 는 top15+top15 경량 병합 (`functions/api/_lib/rrf.js`)
+- 비밀번호 해시는 Web Crypto PBKDF2-SHA256 **10,000회** + 16바이트 랜덤 솔트 (`_lib/auth.js`)
+
+### ② KV 일 4회 배치 핫캐시 전용
+
+- KV 쓰기는 `publisher.write_hot_cache()` 4키 × 4회 = 16회/일
+- Rate Limit 은 WAF 무료 규칙 + `caches.default` IP 버킷 (`_lib/rate_limit.js`)
+
+### ③ Workers AI Neurons 보존
+
+- 임베딩은 `EMBEDDING_SPACE` 하나로 배치·질의를 같은 공간에 묶는다
+- 현재 기본값 **`bge-m3-1024`** — 배치·질의 모두 `@cf/baai/bge-m3`(1024차원, 질의 `env.AI.run`, 배치 REST)
+- 과거 `gemini-768`(Gemini `text-embedding-004`, 768차원)은 해당 모델 서비스 종료(404)로 더 이상 사용하지 않는다
+
+### ④ D1 Write Lock / 팽창 방지
+
+- 조회수 DB 쓰기 없음
+- FTS5 `AFTER INSERT/UPDATE/DELETE` 3종 트리거 (`db/schema.sql`)
+- 90일 콜드 티어링 R2 아카이브 (`pipeline/cold_tier.py`)
+- 사용자 쓰기는 회원가입·북마크 토글·투표로 한정
+
+### ⑤ AI Slopsquatting 방어
+
+- 파이프라인이 추출한 CLI·패키지·URL 스니펫은 전부 원문 Exact/Regex 교차 검증을 통과한 것만 저장 (`pipeline/extractor.py`)
+- 화면에는 스니펫 박스를 표시하지 않는다
+
+### ⑥ Git 코드/데이터 분리
+
+- 수집 결과는 Cloudflare REST API 로 직접 적재
+- `concurrency` 그룹 락 + `INSERT OR IGNORE`(url_hash) 멱등성
+
+### ⑦ 크롤링 Circuit Breaker
+
+- `asyncio` 병렬 + 소스별 8s 타임아웃
+- `source_health` 3회 연속 실패 시 `OPEN` 격리 + 텔레그램 경보 (`pipeline/circuit_breaker.py`)
+
+### ⑧ 인증·권한 분리
+
+- 비밀번호는 PBKDF2-SHA256(`salt_hex:hash_hex`)만 저장
+- 세션은 HMAC-SHA256 서명 토큰을 `HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=604800` 쿠키로 발급하고 요청마다 D1 `users` 행에서 최신 `role` 을 확인
+- `/api/admin/status` 는 미인증 401·일반 사용자 403, 공개 `/api/health` 는 `{ status, turnstile_site_key }` 최소 정보만 반환
 
 > **임베딩 공간 계약 (중요)**
 > 배치와 질의는 반드시 같은 `EMBEDDING_SPACE` 를 사용해야 한다(차원과 임베딩 공간이 다르면 같은 Vectorize 인덱스에서 비교 불가).
@@ -217,25 +294,40 @@ npx wrangler pages secret put VOTE_SALT --project-name ai-vibe-news
 
 ## 5. API 한눈에 보기
 
-| 메서드 | 경로 | 설명 |
-| --- | --- | --- |
-| GET | `/api/news?date=YYYY-MM-DD&category=&sort=latest\|trending\|score&cursor=&limit=&tag=&source=&tier=` | 피드(기본 정렬 `latest`, 필터 없는 첫 페이지는 KV 핫캐시; `date` 는 KST 하루 범위). 카테고리 9종: `llm`·`opensource`·`coding`·`agent`·`infra`·`local`·`security`·`cases`·`youtube`. `sort=trending` 은 투표수·점수 순 |
-| GET | `/api/dates` (`/api/news?dates=1`) | KST 날짜별·카테고리별 기사 건수 인덱스 (달력 팝오버용) |
-| GET | `/api/search?q=&category=&from=&to=&limit=` | FTS5 + Vectorize 하이브리드 RRF 검색 |
-| POST | `/api/vote` | `{article_id, turnstile_token}` — Turnstile 필수, IP 해시 원장 중복 방지 |
-| GET | `/api/health` | **공개 최소 상태** `{ status: "ok", turnstile_site_key }` — 소스 오류·배치 상세 비노출 |
-| POST | `/api/auth/register` | `{ email, password }` 회원가입(`role='user'`, 비밀번호 6자 이상, 중복 409) + 즉시 세션 쿠키 |
-| POST | `/api/auth/login` | `{ email, password }` 검증 후 세션 쿠키 발급 + `{ user: { id, email, role } }` |
-| POST | `/api/auth/logout` | 세션 쿠키 만료 (`Max-Age=0`) |
-| GET | `/api/auth/me` | `{ authenticated, user }` — 현재 로그인 상태 |
-| GET | `/api/bookmarks` | 로그인 필수(미인증 401) — 내 북마크 `article_ids` + 기사 카드 `items` |
-| POST | `/api/bookmarks` | 로그인 필수 — `{ article_id }` 단건 또는 `{ article_ids: [...] }` 일괄 병합(`INSERT OR IGNORE`) |
-| DELETE | `/api/bookmarks` | 로그인 필수 — `{ article_id }` 삭제 |
-| GET | `/api/admin/status` | **관리자 전용**(미인증 401, 일반 사용자 403) — 소스별 Circuit 상태·마지막 배치·KV 메타·기사 수 요약 + `crawl_sources` 메타(`category_hint`·`source_type`·`url`·`enabled`·`keyword_filter`) |
-| GET | `/api/admin/sources` | **관리자 전용** — `crawl_sources` 전체 + `source_health` 조인 결과 |
-| POST | `/api/admin/sources` | **관리자 전용** — 새 소스 추가. `source_type='youtube'` 또는 `@핸들`/youtube.com URL이면 채널 페이지에서 `channel_id`를 추출해 `https://www.youtube.com/feeds/videos.xml?channel_id=UC…`로 저장하고 응답에 `channel_id`·`rss_url` 반환 |
-| PATCH | `/api/admin/sources` | **관리자 전용** — `id` 기준 `name`·`url`·`source_type`·`category_hint`·`tier`·`lang`·`enabled`·`keyword_filter_json`·`notes` 수정(유튜브 URL/핸들 변경 시 재해석) |
-| DELETE | `/api/admin/sources?id=…` | **관리자 전용** — `crawl_sources` 및 `source_health`에서 삭제 |
+### 피드 · 날짜 · 검색
+
+- **`GET /api/news`** — 피드 조회 (기본 정렬 `latest`, 필터 없는 첫 페이지는 KV 핫캐시, `date` 는 KST 하루 범위)
+  - 쿼리: `date=YYYY-MM-DD` · `category=` · `sort=latest|trending|score` · `cursor=` · `limit=`(기본 40, 최대 100) · `tag=` · `source=` · `tier=`
+  - 카테고리 9종: `llm`·`opensource`·`coding`·`agent`·`infra`·`local`·`security`·`cases`·`youtube`
+  - `sort=trending` 은 투표수·점수 순
+- **`GET /api/dates`** (`/api/news?dates=1`) — KST 날짜별·카테고리별 기사 건수 인덱스 (달력 팝오버용)
+- **`GET /api/search?q=&category=&from=&to=&limit=`** — FTS5 + Vectorize 하이브리드 RRF 검색
+
+### 투표 · 상태
+
+- **`POST /api/vote`** — `{article_id, turnstile_token}` · Turnstile 필수, IP 해시 원장 중복 방지
+- **`GET /api/health`** — **공개 최소 상태** `{ status: "ok", turnstile_site_key }` — 소스 오류·배치 상세 비노출
+
+### 인증
+
+- **`POST /api/auth/register`** — `{ email, password }` 회원가입(`role='user'`, 비밀번호 6자 이상, 중복 409) + 즉시 세션 쿠키
+- **`POST /api/auth/login`** — `{ email, password }` 검증 후 세션 쿠키 발급 + `{ user: { id, email, role } }`
+- **`POST /api/auth/logout`** — 세션 쿠키 만료 (`Max-Age=0`)
+- **`GET /api/auth/me`** — `{ authenticated, user }` 현재 로그인 상태
+
+### 북마크
+
+- **`GET /api/bookmarks`** — 로그인 필수(미인증 401) · 내 북마크 `article_ids` + 기사 카드 `items`
+- **`POST /api/bookmarks`** — 로그인 필수 · `{ article_id }` 단건 또는 `{ article_ids: [...] }` 일괄 병합(`INSERT OR IGNORE`)
+- **`DELETE /api/bookmarks`** — 로그인 필수 · `{ article_id }` 삭제
+
+### 관리자 (전용)
+
+- **`GET /api/admin/status`** — **관리자 전용**(미인증 401, 일반 사용자 403) · 소스별 Circuit 상태·마지막 배치·KV 메타·기사 수 요약 + `crawl_sources` 메타(`category_hint`·`source_type`·`url`·`enabled`·`keyword_filter`)
+- **`GET /api/admin/sources`** — **관리자 전용** · `crawl_sources` 전체 + `source_health` 조인 결과
+- **`POST /api/admin/sources`** — **관리자 전용** · 새 소스 추가. `source_type='youtube'` 또는 `@핸들`/youtube.com URL이면 채널 페이지에서 `channel_id`를 추출해 `https://www.youtube.com/feeds/videos.xml?channel_id=UC…`로 저장하고 응답에 `channel_id`·`rss_url` 반환
+- **`PATCH /api/admin/sources`** — **관리자 전용** · `id` 기준 `name`·`url`·`source_type`·`category_hint`·`tier`·`lang`·`enabled`·`keyword_filter_json`·`notes` 수정(유튜브 URL/핸들 변경 시 재해석)
+- **`DELETE /api/admin/sources?id=…`** — **관리자 전용** · `crawl_sources` 및 `source_health` 에서 삭제
 
 **세션 쿠키**: `aivn_session=<payload>.<HMAC-SHA256>; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=604800` (7일).
 **레이트 리밋**(`_middleware.js`, Cache API IP 버킷): `/api/vote` 10/60초, `/api/auth/login` 20/60초, `/api/auth/register` 10/300초, `/api/bookmarks` 120/60초, `/api/search` 60/60초, `/api/admin/sources` 120/60초.
