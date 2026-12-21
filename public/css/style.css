@@ -362,7 +362,7 @@ html[data-theme="dark"] .card-btn.is-active,
 html[data-theme="dark"] .detail-actions .vote-btn.is-active {
   background: rgba(96, 165, 250, 0.18); color: var(--accent);
 }
-.article-more { margin: 0; }
+.article-more { margin: 0; display: flex; flex-wrap: wrap; align-items: center; }
 .article-more > summary {
   list-style: none; gap: 4px;
 }
@@ -372,7 +372,7 @@ html[data-theme="dark"] .detail-actions .vote-btn.is-active {
 .article-more[open] { flex: 1 0 100%; }
 /* 펼침 상태에서도 '더 보기 −' 는 첫 줄 오른쪽 기준선을 그대로 유지하고 상세 박스만 아래에 흐른다 */
 .article-more[open] > summary { position: absolute; top: 0; right: 0; margin: 0; }
-.article-more[open] .article-detail { margin-top: 0; }
+.article-more[open] .article-detail { margin-top: 0; flex: 1 1 100%; }
 .article-detail {
   margin-top: 12px; padding: 14px 16px;
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
