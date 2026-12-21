@@ -2,8 +2,8 @@
 
 **월 유지비 0원(Always Free) 풀스택 AI·바이브 코딩 데일리 뉴스 큐레이션 플랫폼**
 
-GitHub Actions 가 하루 4회(KST 07·12·18·23시) **83개 활성 수집 소스**(OpenAI·Anthropic·Google·Meta·xAI·Mistral·DeepSeek 등 메이저 AI 공식 채널 + 국내 IT·AI 미디어 + 개발자 도구·커뮤니티 + 국내 AI·바이브코딩 YouTube 채널 34곳)를 수집해
-한국어 3줄 요약·실용/과장 지수·CLI/코드 스니펫을 만들고, Cloudflare 의 엣지 스택
+GitHub Actions 가 하루 4회(KST 07·12·18·23시) D1 `crawl_sources`에 등록된 활성 수집 소스(초기 시드 86개 정의 중 83개 활성 — 메이저 AI 공식 채널·국내 IT·AI 미디어·개발자 도구·커뮤니티·국내 AI·바이브코딩 YouTube 채널 34곳)를 수집해
+한국어 요약(`핵심 한줄 요약`·`3줄 요약`·`바로 해볼 것`)과 실용/과장 점수를 만들고, Cloudflare 의 엣지 스택
 (Pages Functions · D1 · KV · Vectorize · Workers AI · R2) 으로 **Git 커밋 없이 직접 적재**한다.
 
 ```
@@ -17,22 +17,15 @@ GitHub Actions (크롤링 · 4단 에이전트 · 임베딩) ──► Cloudflar
 
 | 기능 | 설명 |
 | --- | --- |
-| 📰 **오늘의 뉴스** | 크롤링 기사 중심 메인 화면 — 상단 필터 딱 2줄: 카테고리 1줄 가로 스와이프 밑줄 탭 **9종**(`llm` LLM·신규모델 / `opensource` 오픈소스·논문 / `coding` 코딩도구·IDE / `agent` 에이전트·MCP / `infra` 인프라·호스팅 / `local` 로컬AI·하드웨어 / `security` 보안·규제 / `cases` 활용·사례 / `youtube` 유튜브 + 전체)과 **커스텀 달력 팝오버**(월 이동, 오늘·어제·전체 보기 빠른 선택, 기사가 있는 날 점 표시·건수 툴팁, KST 기준) × **정렬**(최신순·인기순), 첫 페이지 40건(최대 100) + 커서 기반 무한 스크롤 |
-| 🔎 **하이브리드 검색** | D1 FTS5(BM25) top15 + Vectorize 시맨틱 top15 → RRF 병합 |
+| 📰 **오늘의 뉴스** | 크롤링 기사 중심 메인 화면 — 상단 필터 딱 2줄: **1줄 카테고리 밑줄 탭 9종**(`llm` LLM·신규모델 / `opensource` 오픈소스·논문 / `coding` 코딩도구·IDE / `agent` 에이전트·MCP / `infra` 인프라·호스팅 / `local` 로컬AI·하드웨어 / `security` 보안·규제 / `cases` 활용·사례 / `youtube` 유튜브 + 전체, 좁은 화면은 가로 스와이프)과 **커스텀 달력 팝오버**(월 이동, 오늘·어제·전체 보기 빠른 선택, 기사가 있는 날 점 표시·건수 툴팁, KST 기준) × **`[최신순 \| 인기순]` 세그먼트 토글**, 첫 페이지 40건(최대 100) + 커서 기반 `기사 더 보기` |
+| 🗂 **기사 카드 구조** | 메타(번호·카테고리[클릭 시 해당 카테고리 필터]·출처·상대 시간·`완전 무료`/`무료 티어`/`유료` 배지) → **제목** → 유튜브 카드는 제목 앞 **`쇼츠`/`영상` 배지**(`/shorts/` 링크로 구분), 일반 기사는 **`원문 보기 ↗` + 원문 제목** → **`핵심 한줄 요약`**(2줄) → **`3줄 요약`** → **`바로 해볼 것`** → `#태그` 칩(클릭 시 검색) → (관련 출처가 있을 때만 접이식 목록) → 액션 버튼 **`북마크` · `유용해요` · `링크 복사`**. 패키지·저장소·명령어 같은 개발 정보 박스는 표시하지 않는다 |
+| 🔎 **하이브리드 검색** | D1 FTS5(BM25) top15 + Vectorize 시맨틱 top15 → RRF 병합 (`#/search?q=`) |
 | 👤 **회원가입 · 로그인** | 이메일/비밀번호 계정(`users` 테이블, `role` = `user`/`admin`), PBKDF2-SHA256 해시, HMAC-SHA256 서명 세션 쿠키(`aivn_session`, HttpOnly·Secure·SameSite=Lax·7일) |
-| 🔖 **북마크 & 내 메모** | 비로그인 시 localStorage 저장 + JSON 내보내기/가져오기. **로그인 시 D1 클라우드 북마크(`user_bookmarks`)로 자동 병합·동기화** — 로그인 상태의 저장·삭제는 즉시 서버 반영, 로그아웃 시 로컬 상태 초기화. **북마크 화면에도 필터 2줄**: 9종 카테고리 밑줄 탭(건수 표시) + 커스텀 달력 팝오버(기본 **전체 보기**, 날짜 선택 시 해당 날짜 북마크만) + 정렬(최신순·인기순)으로 즉시 필터링되고 삭제·추가 시에도 현재 필터·건수가 바로 갱신된다 |
-| 🛡 **관리자 상태 모니터링** | `role = 'admin'` 계정으로 로그인했을 때만 상단 메뉴에 **`상태`** 탭이 나타나 `#/status`(또는 `#/admin`)에서 소스별 Circuit 상태·마지막 배치·기사 수를 표시(`/api/admin/status`). 비로그인·일반 사용자는 메뉴가 보이지 않고 경로 접근 시 `#/feed`로 이동 |
-| ⚙️ **관리자 동적 소스 관리** | `#/admin`에서 D1 `crawl_sources` 소스를 추가·수정·켜기/끄기·삭제(`GET/POST/PATCH/DELETE /api/admin/sources`, 모두 관리자 전용). 유튜브 `@핸들`·채널 URL을 입력하면 서버가 `channel_id(UC…)`를 추출해 `feeds/videos.xml` RSS URL로 자동 변환하고, 분류(9종)·상태(정상·오류·비활성) 칩 필터로 조회한다. 크롤러는 D1 환경변수가 있으면 `crawl_sources`의 `enabled=1` 소스를 우선 사용하고 비어 있거나 `--dry-run`이면 `sources.yaml`로 폴백 |
-| 🔔 **텔레그램 알림** | 90점+ 속보·크롤러 장애 텔레그램 경보 (Web Push는 2026-12-21 제거) |
-| 🧩 **과장(Hype) 필터** | 실용 지수(1~10) vs 과장 지수(1~10), 무료/무료 티어/유료 배지, 난이도 배지 |
-| 🛠 **원클릭 스니펫** | 본문에서 검증된 CLI 명령·패키지·GitHub 저장소·MCP 설정 JSON 복사 |
-
-### 수집 소스 (83개 활성 / 86개 정의)
-
-- **메이저 AI 공식 채널**: OpenAI, Google AI·DeepMind·Google Developers, Meta AI, xAI·DeepSeek·Anthropic(Google News 경유), Mistral AI, Hugging Face Blog·Daily Papers·Trending Models, AWS ML Blog
-- **국내 IT·AI 미디어**: 요즘IT, 카카오 테크, 토스 테크, Geek News, AI Times, Google News 국내 바이브 코딩·로컬·보안
-- **개발자 도구·커뮤니티**: Cursor Changelog, Ollama Blog, GitHub Blog·Trending, Cloudflare Blog, Vercel Blog, Supabase Blog, VS Code Blog, LangChain Blog, Simon Willison, Latent Space, Hacker News(AI, MCP, LLM, Vibecoding), Reddit(LocalLLaMA, ClaudeAI, Vibecoding), GitHub Releases(OpenAI Codex, Claude Code, Gemini CLI, Ollama, llama.cpp, OpenHands, Cline, vLLM, MCP Servers), TechCrunch·The Verge·Ars Technica AI, arXiv cs.AI
-- **국내 AI·바이브코딩 YouTube 채널 (34곳 · 공식 채널 RSS)**: 조코딩, 테디노트, 노마드 코더, 바이브랩스, 낭만빌더 김스듴, 오웬 | 게으른 빌더, 찐AI, 실밸개발자, Repocast, 한국인공지능아카데미, AI 겸임교수 이종범, 나교장의 AI사장학교, 2분코딩, 파파팟 AI, 코드팩토리, 이동훈의 루트AI, AI싱크클럽, 짐코딩, 나도코딩, NAVER D2, SKplanet Tacademy, ZeroCho TV, 얄팍한 코딩사전, 코딩앙마 + 추가 조사 10곳(CONNECT AI LAB, AgentOS, 김플립 - LLM 코딩, 신영선의 AI탐구, 헤이제임스, 시민개발자 구씨, 편집자P, 코드깎는노인, 메타코드M, 빵형의 개발도상국). YouTube 카테고리(`youtube`)로 고정 수집되고, `/shorts/` 영상은 제목 앞 `[쇼츠]` 힌트가 붙으며, 종합 코딩 채널은 `keyword_filter`(AI·LLM·바이브·GPT·Claude·Gemini·Cursor·Codex·MCP·에이전트·자동화 등)로 비-AI 영상을 걸러낸다
+| 🔖 **북마크 & 내 메모** | 비로그인 시 localStorage 저장 + JSON 내보내기/가져오기. **로그인 시 D1 클라우드 북마크(`user_bookmarks`)로 자동 병합·동기화** — 로그인 상태의 저장·삭제는 즉시 서버 반영, 로그아웃 시 로컬 상태 초기화. **북마크 화면에도 필터 2줄**: 9종 카테고리 밑줄 탭(건수 표시) + 커스텀 달력 팝오버(기본 **전체 보기**, 날짜 선택 시 해당 날짜 북마크만) × `[최신순 \| 인기순]`으로 즉시 필터링되고, 북마크마다 **내 메모**를 입력·수정할 수 있다 |
+| 🛡 **관리자 상태 모니터링** | `role = 'admin'` 계정으로 로그인했을 때만 상단 메뉴에 **`상태`** 탭이 나타나 `#/admin`(또는 `#/status`)에서 배치 요약·소스별 Circuit 상태·마지막 배치·기사 수를 표시(`/api/admin/status`). 비로그인·일반 사용자는 메뉴가 보이지 않고 경로 접근 시 `#/feed`로 이동 |
+| ⚙️ **관리자 동적 소스 관리** | `#/admin`에서 D1 `crawl_sources` 소스를 추가·수정·켜기/끄기·삭제(`GET/POST/PATCH/DELETE /api/admin/sources`, 모두 관리자 전용). 유튜브 `@핸들`·채널 URL을 입력하면 서버가 `channel_id(UC…)`를 추출해 `feeds/videos.xml` RSS URL로 자동 변환한다. 소스 표에는 유형 뱃지(무채색 `YOUTUBE`·`RSS`·`GITHUB` 등)와 이름·URL이 표시되고, **분류(전체+9종)·상태(전체·정상·오류·비활성) 칩 필터**(데스크톱 1줄 정렬, 좁은 화면은 가로 스크롤)로 조회한다. 크롤러는 D1 환경변수가 있으면 `crawl_sources`의 `enabled=1` 소스를 우선 사용하고 비어 있거나 `--dry-run`이면 `sources.yaml`로 폴백 |
+| 🔔 **텔레그램 알림** | 90점+ 속보·크롤러 장애 텔레그램 경보(`pipeline/notifier.py`) |
+| 🎯 **점수 · 가격 배지** | 실용 지수·과장 지수(1~10)는 백엔드 복합 점수(`scorer.py`)에 반영되어 `인기순` 정렬(투표수·점수)에 쓰이고, 카드에는 `완전 무료`·`무료 티어`·`유료` 가격 배지가 표시된다 |
 
 ## 2. 프로덕션 하드닝 (코드 반영 위치)
 
@@ -42,7 +35,7 @@ GitHub Actions (크롤링 · 4단 에이전트 · 임베딩) ──► Cloudflar
 | ② | **KV 일 4회 배치 핫캐시 전용** | KV 쓰기는 `publisher.write_hot_cache()` 4키 × 4회 = 16회/일. Rate Limit 은 WAF 무료 규칙 + `caches.default` IP 버킷(`_lib/rate_limit.js`) |
 | ③ | **Workers AI Neurons 보존** | 임베딩은 `EMBEDDING_SPACE` 하나로 배치·질의를 같은 공간에 묶는다. 현재 기본값 **`bge-m3-1024`** — 배치·질의 모두 `@cf/baai/bge-m3`(1024차원, 질의 `env.AI.run`, 배치 REST). 과거 `gemini-768`(Gemini `text-embedding-004`, 768차원)은 해당 모델 서비스 종료(404)로 더 이상 사용하지 않는다 |
 | ④ | **D1 Write Lock / 팽창 방지** | 조회수 DB 쓰기 없음. FTS5 `AFTER INSERT/UPDATE/DELETE` 3종 트리거(`db/schema.sql`). 90일 콜드 티어링 R2 아카이브(`pipeline/cold_tier.py`). 사용자 쓰기는 회원가입·북마크 토글·투표로 한정 |
-| ⑤ | **AI Slopsquatting 방어** | LLM/규칙 추출 스니펫 전부 원문 Exact/Regex 교차 검증 통과분만 노출(`pipeline/extractor.py`) |
+| ⑤ | **AI Slopsquatting 방어** | 파이프라인이 추출한 CLI·패키지·URL 스니펫은 전부 원문 Exact/Regex 교차 검증을 통과한 것만 저장(`pipeline/extractor.py`). 화면에는 스니펫 박스를 표시하지 않는다 |
 | ⑥ | **Git 코드/데이터 분리** | 수집 결과는 Cloudflare REST API 로 직접 적재. `concurrency` 그룹 락 + `INSERT OR IGNORE`(url_hash) 멱등성 |
 | ⑦ | **크롤링 Circuit Breaker** | `asyncio` 병렬 + 소스별 8s 타임아웃 + `source_health` 3회 연속 실패 시 `OPEN` 격리 + 텔레그램 경보(`pipeline/circuit_breaker.py`) |
 | ⑧ | **인증·권한 분리** | 비밀번호는 PBKDF2-SHA256(`salt_hex:hash_hex`)만 저장. 세션은 HMAC-SHA256 서명 토큰을 `HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=604800` 쿠키로 발급하고 요청마다 D1 `users` 행에서 최신 `role` 을 확인. `/api/admin/status` 는 미인증 401·일반 사용자 403, 공개 `/api/health` 는 `{ status, turnstile_site_key }` 최소 정보만 반환 |
@@ -59,11 +52,11 @@ GitHub Actions (크롤링 · 4단 에이전트 · 임베딩) ──► Cloudflar
 ```
 ai-vibe-news/
 ├── .github/workflows/crawl-and-build.yml   # cron 일 4회(KST 07·12·18·23) + workflow_dispatch, SHA 핀닝, pip-audit
-├── db/schema.sql                           # D1 스키마: articles·FTS5+3종 트리거·source_health·crawl_sources·push_subscriptions·users·user_bookmarks·인덱스
+├── db/schema.sql                           # D1 스키마: articles·FTS5+3종 트리거·source_health·crawl_sources·crawler_runs·vote_ledger·users·user_bookmarks·인덱스 (레거시 테이블 포함)
 ├── scripts/
 │   ├── main.py                             # 파이프라인 엔트리 (--dry-run)
 │   ├── requirements.txt
-│   ├── config/sources.yaml                 # 83개 활성(86개 정의 중 3개 비활성) 공식 API/RSS/Atom 소스 (YouTube 34 포함)
+│   ├── config/sources.yaml                 # 초기 시드(86개 정의 중 83개 활성) · D1 미사용/--dry-run 시 폴백 소스 (YouTube 34 포함)
 │   ├── fetchers/                           # base · rss · hn(Algolia) · hf · github
 │   ├── storage/d1_client.py                # D1 crawl_sources → 파이프라인 소스 변환(유튜브 RSS·params·시드)
 │   ├── pipeline/
@@ -75,7 +68,7 @@ ai-vibe-news/
 │   │   ├── embeddings.py                   # ③ 배치 임베딩 (bge-m3-1024)
 │   │   ├── publisher.py                    # D1/KV/Vectorize REST 클라이언트 + dry-run SQLite
 │   │   ├── cold_tier.py                    # ④ 90일 → R2 아카이브 후 D1/Vectorize 정리
-│   │   └── push_notify.py                  # (미사용 · legacy) 과거 pywebpush 발송 모듈
+│   │   ├── push_notify.py                  # (미사용 legacy 모듈 — 앱에서 호출하지 않음)
 │   │   └── notifier.py                     # 텔레그램 속보/장애 경보
 │   ├── fixtures/dry_run_items.json         # dry-run 스모크 입력(중복·인젝션·환각 스니펫 포함)
 │   └── state/.gitkeep                      # etags.json 로컬 캐시 위치(gitignore)
@@ -200,7 +193,7 @@ npx wrangler pages secret put VOTE_SALT --project-name ai-vibe-news
 | Secret | `GEMINI_API_KEY` | Google AI Studio 무료 키 (요약) |
 | Secret | `GROQ_API_KEY` | (권장) 요약 1차 폴백 |
 | Secret | `TURNSTILE_SECRET`, `VOTE_SALT` | 봇 검증 시크릿 · 투표 IP 해시 솔트 |
-| Secret | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | (선택) 속보·장애 경보 (Web Push는 제거됨) |
+| Secret | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | (선택) 속보·장애 경보 |
 | Secret | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | 콜드 티어링 R2 업로드 |
 | Variable | `VECTORIZE_INDEX` | 기본 `ai-vibe-news-vec` |
 | Variable | `EMBEDDING_SPACE` / `VECTOR_DIM` | 현재 `bge-m3-1024` / `1024` |
@@ -220,13 +213,13 @@ npx wrangler pages secret put VOTE_SALT --project-name ai-vibe-news
    - `https://ai-vibe-news.pages.dev/api/news?limit=5`
    - `https://ai-vibe-news.pages.dev/api/search?q=무료+우분투`
    - `https://ai-vibe-news.pages.dev/api/auth/me` — 로그인 상태
-   - 관리자: 우측 상단 `로그인` → `role='admin'` 계정으로 로그인하면 상단 **`상태`** 탭 표시 → `#/status`
+   - 관리자: 우측 상단 `로그인` → `role='admin'` 계정으로 로그인하면 상단 **`상태`** 탭 표시 → `#/admin`(또는 `#/status`)
 
 ## 5. API 한눈에 보기
 
 | 메서드 | 경로 | 설명 |
 | --- | --- | --- |
-| GET | `/api/news?category=&sort=latest\|trending\|score&cursor=&limit=&tag=&source=&tier=` | 피드(기본 정렬 `latest`, 필터 없는 첫 페이지는 KV 핫캐시). 카테고리 9종: `llm`·`opensource`·`coding`·`agent`·`infra`·`local`·`security`·`cases`·`youtube` |
+| GET | `/api/news?date=YYYY-MM-DD&category=&sort=latest\|trending\|score&cursor=&limit=&tag=&source=&tier=` | 피드(기본 정렬 `latest`, 필터 없는 첫 페이지는 KV 핫캐시; `date` 는 KST 하루 범위). 카테고리 9종: `llm`·`opensource`·`coding`·`agent`·`infra`·`local`·`security`·`cases`·`youtube`. `sort=trending` 은 투표수·점수 순 |
 | GET | `/api/dates` (`/api/news?dates=1`) | KST 날짜별·카테고리별 기사 건수 인덱스 (달력 팝오버용) |
 | GET | `/api/search?q=&category=&from=&to=&limit=` | FTS5 + Vectorize 하이브리드 RRF 검색 |
 | POST | `/api/vote` | `{article_id, turnstile_token}` — Turnstile 필수, IP 해시 원장 중복 방지 |
@@ -257,7 +250,7 @@ npx wrangler pages secret put VOTE_SALT --project-name ai-vibe-news
 - **SQL Injection**: Functions·Python 모두 100% Prepared Statement(`.bind(...)`, `?`).
 - **프롬프트 인젝션**: 기사 본문을 `<article_content>` XML 샌드박스로 격리하고 태그 탈출·제로폭 문자 제거,
   System Instruction 우선. (dry-run 픽스처에 실제 인젝션 문자열로 검증)
-- **Slopsquatting**: 모든 CLI/패키지/URL 스니펫을 원문 Exact/Regex 교차 검증 통과분만 노출.
+- **Slopsquatting**: 파이프라인이 추출한 CLI·패키지·URL 스니펫은 원문 Exact/Regex 교차 검증 통과분만 저장한다(화면 미표시).
 - **봇·어뷰징**: WAF 무료 규칙 5개 + Turnstile + Cache API 기반 IP 레이트 리밋(로그인·회원가입·북마크 포함).
 - **비밀값**: 저장소에 키 없음. `.env`, `wrangler.toml`, `scripts/state/*.json` 은 gitignore.
   `AUTH_SESSION_SECRET`·`CLOUDFLARE_API_TOKEN` 등은 Cloudflare Pages Secret/Vault 에서만 관리한다.
