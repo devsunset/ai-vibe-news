@@ -117,6 +117,7 @@ html[data-theme="light"] .btn { color: #fff; }
 .btn:hover { filter: brightness(1.08); text-decoration: none; }
 .btn.small { padding: 5px 10px; font-size: 0.82rem; border-radius: 8px; }
 .btn.ghost { background: transparent; border: 1px solid var(--border); color: var(--text); }
+html[data-theme="light"] .btn.ghost { color: var(--text); }
 .btn.ghost:hover { border-color: var(--accent); }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .chip {
