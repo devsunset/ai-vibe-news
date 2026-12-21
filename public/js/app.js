@@ -18,7 +18,6 @@ import {
   CATEGORY_LABELS,
   normalizeCategoryKey,
   PRICING_LABELS,
-  translateArticle,
 } from "./api.js?v=1.0.0";
 import {
   getBookmarks,
@@ -85,12 +84,6 @@ const state = {
     date: "",
     dateMode: "all",
     sort: "latest",
-  },
-  translateModal: {
-    open: false,
-    seq: 0,
-    card: null,
-    trigger: null,
   },
   turnstileSiteKey: null,
   turnstileScriptPromise: null,
@@ -759,13 +752,6 @@ function buildRelated(related) {
   return details;
 }
 
-function isForeignArticle(card) {
-  const lang = (card && (card.source_lang || (card.source && card.source.lang))) || "";
-  if (lang) return String(lang).toLowerCase() !== "ko";
-  const original = (card && (card.title_orig || card.title_ko)) || "";
-  return Boolean(original) && !/[가-힣]/.test(original);
-}
-
 function createCard(card, options) {
   options = options || {};
   const summary = card.summary || {};
@@ -831,22 +817,10 @@ function createCard(card, options) {
       ])
     : null;
 
-  // 원문 링크 · 원문 번역(외국어 원문일 때만) · 북마크 (항상 노출)
+  // 원문 링크 · 북마크 · 유용해요 · 링크 복사
   const originLink = href
     ? el("a", { class: "card-btn article-origin", href, target: "_blank", rel: "noopener noreferrer", text: "원문 보기 ↗" })
     : null;
-  // 자체 원문 번역 모달 버튼 — 외국어 원문 기사일 때만 노출
-  let translateBtn = null;
-  if (href && isForeignArticle(card)) {
-    translateBtn = el("button", {
-      class: "card-btn article-translate",
-      type: "button",
-      text: "원문 번역",
-      title: "이 기사의 원문을 한국어로 번역해 보기",
-      onClick: () => openTranslateModal(card, translateBtn),
-    });
-  }
-
   const initiallySaved = isBookmarked(card.id);
   const bookmarkBtn = el("button", {
     class: "card-btn article-bookmark" + (initiallySaved ? " is-active" : ""),
@@ -905,8 +879,8 @@ function createCard(card, options) {
   if (related) extraParts.push(related);
   const extraBox = extraParts.length ? el("div", { class: "article-detail" }, extraParts) : null;
 
-  // 카드 하단 액션 바 — 원문 보기 · 원문 번역(외국어만) · 북마크 · 유용해요 · 링크 복사 (모두 같은 30px 소프트 버튼)
-  const actionButtons = [originLink, translateBtn, bookmarkBtn];
+  // 카드 하단 액션 바 — 원문 보기 · 북마크 · 유용해요 · 링크 복사 (모두 같은 30px 소프트 버튼)
+  const actionButtons = [originLink, bookmarkBtn];
   if (!options.hideVote && card.id) {
     const voteBtn = el("button", {
       class: "card-btn vote-btn",
@@ -1640,195 +1614,6 @@ function renderBookmarks() {
 }
 
 // ---------------------------------------------------------------------------
-// 원문 번역 모달 (자체 /api/translate)
-// ---------------------------------------------------------------------------
-function renderTranslateMeta(card, data) {
-  const meta = $("translate-meta");
-  if (!meta) return;
-  meta.replaceChildren();
-  if (!card) return;
-  const originHref =
-    safeHttpsUrl(data && data.resolved_url) || safeHttpsUrl(card.url) || null;
-  const title = (data && data.title_ko) || card.title_ko || card.title_orig || "(제목 없음)";
-  const origTitle = (data && data.title_orig) || card.title_orig || "";
-  const sourceName =
-    (data && data.source_name) || (card.source && card.source.name) || "";
-  const rows = [el("div", { class: "translate-origin-title", text: title })];
-  if (origTitle && origTitle !== title) rows.push(el("div", { class: "translate-origin-orig", text: origTitle }));
-  const sub = [];
-  if (sourceName) sub.push(el("span", { text: sourceName }));
-  if (sourceName && originHref) sub.push(el("span", { class: "meta-dot", text: "·" }));
-  if (originHref) {
-    sub.push(el("a", { href: originHref, target: "_blank", rel: "noopener noreferrer", text: "원문 보기 ↗" }));
-  }
-  if (sub.length) rows.push(el("div", { class: "translate-origin-sub" }, sub));
-  meta.replaceChildren.apply(meta, rows);
-}
-
-function renderTranslateLoading() {
-  const body = $("translate-body");
-  if (!body) return;
-  const box = el("div", { class: "translate-loading" }, [
-    el("p", { class: "translate-loading-text", text: "원문을 불러와 한국어로 번역하는 중입니다…" }),
-    el("span", { class: "skeleton-line" }),
-    el("span", { class: "skeleton-line" }),
-    el("span", { class: "skeleton-line short" }),
-    el("span", { class: "skeleton-line" }),
-    el("span", { class: "skeleton-line short" }),
-  ]);
-  body.replaceChildren(box);
-  body.scrollTop = 0;
-}
-
-function translateFallbackReasonText(reason) {
-  const map = {
-    google_news_unresolved: "원문이 Google News 경유 링크라 실제 기사 주소를 확인하지 못했습니다.",
-    unsupported_url: "원문 주소를 열 수 없습니다.",
-    too_short: "원문 사이트에서 본문을 충분히 읽지 못했습니다.",
-    translate_failed: "번역 결과를 받지 못했습니다.",
-  };
-  if (reason && map[reason]) return map[reason];
-  return "원문 사이트에 접근하지 못했습니다(유료·로그인·접근 차단·스크립트 전용 페이지 등).";
-}
-
-function renderTranslateResult(data) {
-  const body = $("translate-body");
-  if (!body) return;
-  body.replaceChildren();
-  if (data.fallback) {
-    const parts = [el("p", { class: "translate-fallback-note", text: translateFallbackReasonText(data.fallback_reason) })];
-    const summary = data.summary || {};
-    const lines = Array.isArray(summary.summary_3lines) ? summary.summary_3lines : [];
-    const summaryParts = [];
-    if (lines.length) {
-      summaryParts.push(el("ul", { class: "translate-summary-list" }, lines.map((line) => el("li", { text: line }))));
-    }
-    if (summary.why_it_matters) {
-      summaryParts.push(el("p", { class: "translate-summary-para" }, [el("strong", { text: "핵심 한줄 요약" }), summary.why_it_matters]));
-    }
-    if (summary.action_tip) {
-      summaryParts.push(el("p", { class: "translate-summary-para" }, [el("strong", { text: "바로 해볼 것" }), summary.action_tip]));
-    }
-    if (summaryParts.length) {
-      parts.push(
-        el("div", { class: "translate-fallback-summary" }, [
-          el("h3", { class: "translate-subtitle", text: "저장된 핵심 요약" }),
-        ].concat(summaryParts))
-      );
-    }
-    const links = [];
-    const papago = safeHttpsUrl(data.papago_url);
-    if (papago) {
-      links.push(
-        el("a", {
-          class: "btn ghost small",
-          href: papago,
-          target: "_blank",
-          rel: "noopener noreferrer",
-          text: "파파고에서 번역해 보기 ↗",
-        })
-      );
-    }
-    const origin = safeHttpsUrl(data.resolved_url) || safeHttpsUrl(data.url);
-    if (origin) {
-      links.push(
-        el("a", {
-          class: "btn ghost small",
-          href: origin,
-          target: "_blank",
-          rel: "noopener noreferrer",
-          text: "원문 보기 ↗",
-        })
-      );
-    }
-    if (links.length) parts.push(el("div", { class: "translate-fallback-links" }, links));
-    body.appendChild(el("div", { class: "translate-fallback" }, parts));
-    return;
-  }
-  const paragraphs = Array.isArray(data.translated_paragraphs) ? data.translated_paragraphs : [];
-  if (!paragraphs.length) {
-    body.appendChild(el("p", { class: "empty-note", text: "번역 결과가 비어 있습니다. 잠시 후 다시 시도해 주세요." }));
-    return;
-  }
-  for (let i = 0; i < paragraphs.length; i++) {
-    body.appendChild(el("p", { class: "translate-para", text: paragraphs[i] }));
-  }
-  body.appendChild(
-    el("p", { class: "translate-disclaimer", text: "AI가 번역한 참고용 번역문입니다. 정확한 내용은 원문에서 확인하세요." })
-  );
-}
-
-function renderTranslateError(message) {
-  const body = $("translate-body");
-  if (!body) return;
-  const card = state.translateModal.card;
-  const retry = el("button", {
-    class: "btn ghost small",
-    type: "button",
-    text: "다시 시도",
-    onClick: () => loadTranslateTranslation(card),
-  });
-  body.replaceChildren(
-    el("div", { class: "translate-error" }, [
-      el("p", { class: "translate-fallback-note", text: message || "번역을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요." }),
-      el("div", { class: "translate-fallback-links" }, [retry]),
-    ])
-  );
-}
-
-async function loadTranslateTranslation(card, seq) {
-  const modal = $("translate-modal");
-  if (!modal || !card || !card.id) return;
-  const requestSeq = typeof seq === "number" ? seq : ++state.translateModal.seq;
-  state.translateModal.seq = requestSeq;
-  renderTranslateLoading();
-  try {
-    const data = await translateArticle(card.id);
-    if (!state.translateModal.open || state.translateModal.seq !== requestSeq) return;
-    if (!data || data.ok === false) throw new Error((data && data.message) || "번역 결과를 받지 못했습니다.");
-    renderTranslateMeta(card, data);
-    renderTranslateResult(data);
-  } catch (err) {
-    if (!state.translateModal.open || state.translateModal.seq !== requestSeq) return;
-    let message = "번역을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.";
-    if (err && err.status === 429) message = "요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.";
-    else if (err && err.message) message = err.message;
-    renderTranslateError(message);
-  }
-}
-
-function openTranslateModal(card, trigger) {
-  const modal = $("translate-modal");
-  if (!modal || !card || !card.id) return;
-  closeCalendar();
-  state.translateModal.open = true;
-  state.translateModal.card = card;
-  state.translateModal.trigger = trigger || null;
-  const requestSeq = ++state.translateModal.seq;
-  renderTranslateMeta(card, null);
-  renderTranslateLoading();
-  modal.hidden = false;
-  modal.classList.remove("hidden");
-  document.body.classList.add("modal-open");
-  const closeBtn = $("translate-modal-close");
-  if (closeBtn) setTimeout(() => closeBtn.focus(), 30);
-  loadTranslateTranslation(card, requestSeq);
-}
-
-function closeTranslateModal() {
-  const modal = $("translate-modal");
-  if (!modal || !state.translateModal.open) return;
-  state.translateModal.open = false;
-  state.translateModal.seq += 1; // 진행 중인 요청 결과는 무시한다.
-  modal.classList.add("hidden");
-  modal.hidden = true;
-  if (!state.authModal.open) document.body.classList.remove("modal-open");
-  const trigger = state.translateModal.trigger;
-  state.translateModal.trigger = null;
-  if (trigger && document.body.contains(trigger)) trigger.focus();
-}
-
-// ---------------------------------------------------------------------------
 // 라우팅
 // ---------------------------------------------------------------------------
 function parseRoute() {
@@ -1914,17 +1699,6 @@ function initEvents() {
   }
   const modalClose = $("auth-modal-close");
   if (modalClose) modalClose.addEventListener("click", () => closeAuthModal());
-  // 원문 번역 모달 닫기 (X · 하단 닫기 · 바깥 클릭 · Esc)
-  const translateModal = $("translate-modal");
-  if (translateModal) {
-    translateModal.addEventListener("click", (event) => {
-      if (event.target === translateModal) closeTranslateModal();
-    });
-  }
-  const translateClose = $("translate-modal-close");
-  if (translateClose) translateClose.addEventListener("click", () => closeTranslateModal());
-  const translateCloseBtn = $("translate-modal-close-btn");
-  if (translateCloseBtn) translateCloseBtn.addEventListener("click", () => closeTranslateModal());
   const tabLogin = $("auth-tab-login");
   if (tabLogin) tabLogin.addEventListener("click", () => setAuthModalMode("login"));
   const tabRegister = $("auth-tab-register");
@@ -2038,17 +1812,13 @@ function initEvents() {
   window.addEventListener("hashchange", onRouteChange);
 
   document.addEventListener("keydown", (event) => {
-    if (event.key === "/" && searchInput && !state.authModal.open && !state.translateModal.open) {
+    if (event.key === "/" && searchInput && !state.authModal.open) {
       const tag = (document.activeElement && document.activeElement.tagName) || "";
       if (tag !== "INPUT" && tag !== "TEXTAREA") {
         event.preventDefault();
         searchInput.focus();
       }
     } else if (event.key === "Escape") {
-      if (state.translateModal.open) {
-        closeTranslateModal();
-        return;
-      }
       if (state.authModal.open) {
         closeAuthModal();
         return;

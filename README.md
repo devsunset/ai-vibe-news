@@ -18,7 +18,6 @@ GitHub Actions (크롤링 · 4단 에이전트 · 임베딩) ──► Cloudflar
 | 기능 | 설명 |
 | --- | --- |
 | 📰 **오늘의 뉴스** | 크롤링 기사 중심 메인 화면 — 상단 필터 딱 2줄: 카테고리 1줄 가로 스와이프 밑줄 탭 **8종**(`llm` LLM·신규모델 / `opensource` 오픈소스·논문 / `coding` 코딩도구·IDE / `agent` 에이전트·MCP / `infra` 인프라·호스팅 / `local` 로컬AI·하드웨어 / `security` 보안·규제 / `cases` 활용·사례 + 전체)과 **커스텀 달력 팝오버**(월 이동, 오늘·어제·전체 보기 빠른 선택, 기사가 있는 날 점 표시·건수 툴팁, KST 기준) × **정렬**(최신순·인기순), 첫 페이지 40건(최대 100) + 커서 기반 무한 스크롤 |
-| 🌐 **원문 번역** | 외국어 원문 기사 카드에만 `원문 번역` 버튼을 `원문 보기 ↗` 옆에 표시(한국어 소스에는 미표시). 클릭하면 자체 번역 읽기 모달(`#translate-modal`)이 열리고 `/api/translate?id=` 가 서버에서 원문 본문을 추출(최대 6,000자, Google News 리다이렉트 링크는 실제 기사 URL로 해석)해 **Groq → Gemini → Workers AI** 순으로 한국어 문단 번역을 돌려준다. 결과는 KV `translate:<id>`에 7일 캐시. 원문 접근이 막히면(403·페이월·본문 150자 미만) 저장된 핵심 요약 + **파파고 번역 링크**·원문 링크 폴백을 보여준다 |
 | 🔎 **하이브리드 검색** | D1 FTS5(BM25) top15 + Vectorize 시맨틱 top15 → RRF 병합 |
 | 👤 **회원가입 · 로그인** | 이메일/비밀번호 계정(`users` 테이블, `role` = `user`/`admin`), PBKDF2-SHA256 해시, HMAC-SHA256 서명 세션 쿠키(`aivn_session`, HttpOnly·Secure·SameSite=Lax·7일) |
 | 🔖 **북마크 & 내 메모** | 비로그인 시 localStorage 저장 + JSON 내보내기/가져오기. **로그인 시 D1 클라우드 북마크(`user_bookmarks`)로 자동 병합·동기화** — 로그인 상태의 저장·삭제는 즉시 서버 반영, 로그아웃 시 로컬 상태 초기화. **북마크 화면에도 필터 2줄**: 8종 카테고리 밑줄 탭(건수 표시) + 커스텀 달력 팝오버(기본 **전체 보기**, 날짜 선택 시 해당 날짜 북마크만) + 정렬(최신순·인기순)으로 즉시 필터링되고 삭제·추가 시에도 현재 필터·건수가 바로 갱신된다 |
@@ -83,13 +82,12 @@ ai-vibe-news/
 │   ├── auth/{register,login,logout,me}.js  # 회원가입·로그인·로그아웃·내 정보 (세션 쿠키)
 │   ├── admin/status.js                     # 관리자 전용 소스·배치·시스템 상세 상태
 │   ├── bookmarks.js                        # 로그인 사용자 클라우드 북마크 (GET/POST/DELETE)
-│   ├── translate.js                        # 자체 원문 번역 (KV 7일 캐시 · 본문 추출 · Groq/Gemini/Workers AI · 폴백)
-│   ├── news.js  dates.js  search.js  vote.js  translate.js
+│   ├── news.js  dates.js  search.js  vote.js
 │   └── health.js                           # 공개 최소 상태 { status, turnstile_site_key }
 ├── public/
 │   ├── index.html  _headers  manifest.json  sw.js   # Network-First PWA Service Worker
-│   ├── css/style.css                       # 에디토리얼 라이트/다크 테마 · 로그인/원문 번역 모달 · 북마크 필터 · 반응형
-│   ├── js/{app,api,bookmarks}.js           # 라우팅·달력 팝오버·인증 모달·원문 번역 모달·북마크 필터·동기화
+│   ├── css/style.css                       # 에디토리얼 라이트/다크 테마 · 로그인 모달 · 북마크 필터 · 반응형
+│   ├── js/{app,api,bookmarks}.js           # 라우팅·달력 팝오버·인증 모달·북마크 필터·동기화
 │   └── icons/icon.svg  icon-maskable.svg
 ├── wrangler.toml.example
 ├── .env.example
@@ -212,9 +210,8 @@ npx wrangler pages secret put VOTE_SALT --project-name ai-vibe-news
 1. `main` 브랜치에 push → Cloudflare Pages 가 `public/` + `functions/` 배포.
 2. GitHub Actions 에서 `crawl-and-build` 를 `Run workflow` (또는 07시 첫 cron 대기).
 3. 확인:
-   - `https://ai-vibe-news.pages.dev/` — 오늘의 뉴스(8종 카테고리·달력 팝오버·정렬·원문 번역 모달)
+   - `https://ai-vibe-news.pages.dev/` — 오늘의 뉴스(8종 카테고리·달력 팝오버·정렬)
    - `https://ai-vibe-news.pages.dev/#/bookmarks` — 북마크(카테고리·날짜·정렬 필터)
-   - `https://ai-vibe-news.pages.dev/api/translate?id=<article_id>` — 자체 원문 번역(문단 배열, 실패 시 fallback)
    - `https://ai-vibe-news.pages.dev/api/health` — 공개 최소 상태 `{ status, turnstile_site_key }`
    - `https://ai-vibe-news.pages.dev/api/news?limit=5`
    - `https://ai-vibe-news.pages.dev/api/search?q=무료+우분투`
@@ -228,7 +225,6 @@ npx wrangler pages secret put VOTE_SALT --project-name ai-vibe-news
 | GET | `/api/news?category=&sort=latest\|trending\|score&cursor=&limit=&tag=&source=&tier=` | 피드(기본 정렬 `latest`, 필터 없는 첫 페이지는 KV 핫캐시). 카테고리 8종: `llm`·`opensource`·`coding`·`agent`·`infra`·`local`·`security`·`cases` |
 | GET | `/api/dates` (`/api/news?dates=1`) | KST 날짜별·카테고리별 기사 건수 인덱스 (달력 팝오버용) |
 | GET | `/api/search?q=&category=&from=&to=&limit=` | FTS5 + Vectorize 하이브리드 RRF 검색 |
-| GET | `/api/translate?id=<article_id>` | 자체 원문 번역 — D1 기사 조회 → KV `translate:<id>`(7일) 캐시 → 원문 HTML 본문 추출(최대 6,000자, Google News 링크는 실제 URL 해석) → Groq/Gemini/Workers AI 번역 → `{ ok, fallback, title_ko, title_orig, source_name, url, resolved_url, translated_paragraphs, fallback_reason?, summary?, papago_url }` |
 | POST | `/api/vote` | `{article_id, turnstile_token}` — Turnstile 필수, IP 해시 원장 중복 방지 |
 | GET | `/api/health` | **공개 최소 상태** `{ status: "ok", turnstile_site_key }` — 소스 오류·배치 상세 비노출 |
 | POST | `/api/auth/register` | `{ email, password }` 회원가입(`role='user'`, 비밀번호 6자 이상, 중복 409) + 즉시 세션 쿠키 |
@@ -241,7 +237,7 @@ npx wrangler pages secret put VOTE_SALT --project-name ai-vibe-news
 | GET | `/api/admin/status` | **관리자 전용**(미인증 401, 일반 사용자 403) — 소스별 Circuit 상태·마지막 배치·KV 메타·기사 수 요약 |
 
 **세션 쿠키**: `aivn_session=<payload>.<HMAC-SHA256>; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=604800` (7일).
-**레이트 리밋**(`_middleware.js`, Cache API IP 버킷): `/api/vote` 10/60초, `/api/auth/login` 20/60초, `/api/auth/register` 10/300초, `/api/bookmarks` 120/60초, `/api/search` 60/60초, `/api/translate` 30/60초.
+**레이트 리밋**(`_middleware.js`, Cache API IP 버킷): `/api/vote` 10/60초, `/api/auth/login` 20/60초, `/api/auth/register` 10/300초, `/api/bookmarks` 120/60초, `/api/search` 60/60초.
 
 ## 6. 보안 설계 요약
 
@@ -249,8 +245,7 @@ npx wrangler pages secret put VOTE_SALT --project-name ai-vibe-news
 - **권한**: `role = 'admin'` 만 `/api/admin/status` 200. 프론트에서도 관리자 로그인일 때만 상단 `상태` 탭을 노출하고 `#/status`·`#/admin` 을 허용하며, 그 외에는 즉시 `#/feed` 로 보낸다(서버 검증이 기준).
 - **북마크 격리**: 모든 `/api/bookmarks` 쿼리는 세션 `user.id` 로 한정하며, `POST` 는 실제 `articles` 테이블에 존재하는 ID 만 저장한다.
 - **XSS**: 프론트 전 코드가 `document.createElement` + `textContent` 만 사용, `innerHTML` 금지.
-  링크는 `safeHttpsUrl()` 로 `https:` 스킴만 허용(원문 번역 모달의 원문 보기·파파고 링크 포함). CSP 는 `public/_headers` 에서 강제(`default-src 'self'`).
-- **원문 번역 SSRF 방어**: `/api/translate` 는 `https/http` 공개 호스트만 허용하고 사설 IP·localhost·`.internal`·리다이렉트 체인을 차단하며 원문·번역 호출 모두 타임아웃을 건다. 번역 프롬프트는 원문 속 지시문을 따르지 않도록 명시한다.
+  링크는 `safeHttpsUrl()` 로 `https:` 스킴만 허용(원문 보기·태그 검색 등). CSP 는 `public/_headers` 에서 강제(`default-src 'self'`).
 - **SQL Injection**: Functions·Python 모두 100% Prepared Statement(`.bind(...)`, `?`).
 - **프롬프트 인젝션**: 기사 본문을 `<article_content>` XML 샌드박스로 격리하고 태그 탈출·제로폭 문자 제거,
   System Instruction 우선. (dry-run 픽스처에 실제 인젝션 문자열로 검증)
