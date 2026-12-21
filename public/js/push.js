@@ -1,7 +1,7 @@
 // Web Push 구독 UI — VAPID 공개키(/api/push)로 PushManager 구독 후 D1 에 저장 요청
 // 실제 발송은 GitHub Actions 의 Python pywebpush 가 담당한다(v3.1 하드닝 ①).
 
-import { getPushConfig, subscribePush, unsubscribePush } from "./api.js?v=3.3.3";
+import { getPushConfig, subscribePush, unsubscribePush } from "./api.js?v=3.3.4";
 
 export function urlBase64ToUint8Array(base64String) {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);

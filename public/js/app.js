@@ -15,7 +15,7 @@ import {
   PRICING_LABELS,
   RING_LABELS,
   DELTA_LABELS,
-} from "./api.js?v=3.3.3";
+} from "./api.js?v=3.3.4";
 import {
   getBookmarks,
   isBookmarked,
@@ -25,9 +25,9 @@ import {
   exportBookmarksJson,
   importBookmarksJson,
   onBookmarksChanged,
-} from "./bookmarks.js?v=3.3.3";
-import { initChat } from "./chat.js?v=3.3.3";
-import { initPushButton } from "./push.js?v=3.3.3";
+} from "./bookmarks.js?v=3.3.4";
+import { initChat } from "./chat.js?v=3.3.4";
+import { initPushButton } from "./push.js?v=3.3.4";
 
 const THEME_KEY = "aivn_theme";
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000;

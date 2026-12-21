@@ -172,9 +172,11 @@ img, svg, canvas { max-width: 100%; }
   border-top: 1px solid var(--ink); border-bottom: 1px solid var(--border);
   padding: 12px 0; display: flex; flex-direction: column; gap: 10px;
 }
-.filter-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.filter-row .chips { flex: 1; min-width: 0; }
-.date-pick, .sort-pick { flex: 0 0 auto; display: inline-flex; align-items: center; }
+.filter-row { min-width: 0; }
+.filter-row .chips { width: 100%; }
+.filter-controls { display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; }
+.date-pick, .sort-pick { flex: 0 1 auto; display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.control-label { font-size: 0.78rem; font-weight: 600; color: var(--muted); white-space: nowrap; }
 .date-pick input[type="date"], .sort-pick select {
   border: 1px solid var(--border); border-radius: var(--radius);
   background: var(--surface); color: var(--ink);
@@ -366,13 +368,21 @@ img, svg, canvas { max-width: 100%; }
   .main { padding: 20px 16px 44px; }
   .feed-title { font-size: 1.42rem; }
   .feed-subtitle { font-size: 0.88rem; }
+  .filters { gap: 8px; }
   .filter-row .chips {
-    flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
-    -webkit-overflow-scrolling: touch; padding-bottom: 2px;
+    flex-wrap: wrap; overflow: visible; gap: 6px; padding-bottom: 0;
   }
-  .filter-row .chips::-webkit-scrollbar { display: none; }
-  .chip { min-height: 40px; flex: 0 0 auto; }
-  .date-pick input[type="date"], .sort-pick select { min-height: 40px; font-size: 0.82rem; }
+  .chip { min-height: 34px; flex: 0 0 auto; max-width: 100%; padding: 0 10px; font-size: 0.82rem; }
+  .chip .count { font-size: 0.74rem; }
+  .filter-controls {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px; align-items: end;
+  }
+  .date-pick, .sort-pick { display: flex; flex-direction: column; align-items: stretch; gap: 4px; min-width: 0; }
+  .control-label { font-size: 0.76rem; }
+  .date-pick input[type="date"], .sort-pick select {
+    width: 100%; max-width: none; min-height: 40px; font-size: 0.85rem; padding: 0 10px;
+  }
   .article-item { padding: 18px 0; }
   .article-title { font-size: 1.1rem; }
   .article-summary { font-size: 0.92rem; }
