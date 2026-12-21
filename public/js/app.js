@@ -1629,6 +1629,7 @@ function renderBookmarks() {
   // 필터 UI(카테고리 탭 건수 · 날짜 트리거 · 요약)를 먼저 현재 상태로 갱신한다.
   renderBookmarksCategoryTabs();
   renderDateTrigger("bookmarks");
+  syncSortSegmented("bm-sort-segmented", state.bookmarks.sort);
   const visible = filterAndSortBookmarks(all);
   renderBookmarksSummary(all.length, visible.length);
   if (state.calendar.open && normalizeCalendarScope(state.calendar.scope) === "bookmarks") renderCalendar();
@@ -1764,6 +1765,33 @@ function registerServiceWorker() {
   navigator.serviceWorker.register("/sw.js").catch(() => undefined);
 }
 
+function normalizeSortValue(value) {
+  return value === "trending" ? "trending" : "latest";
+}
+
+function syncSortSegmented(containerId, value) {
+  const container = $(containerId);
+  if (!container) return;
+  const active = normalizeSortValue(value);
+  const buttons = container.querySelectorAll(".sort-seg-btn");
+  for (let i = 0; i < buttons.length; i++) {
+    const btn = buttons[i];
+    const isActive = btn.getAttribute("data-sort") === active;
+    btn.classList.toggle("active", isActive);
+    btn.setAttribute("aria-pressed", isActive ? "true" : "false");
+  }
+}
+
+function bindSortSegmented(containerId, onChange) {
+  const container = $(containerId);
+  if (!container) return;
+  container.addEventListener("click", (event) => {
+    const target = event.target instanceof Element ? event.target.closest(".sort-seg-btn") : null;
+    if (!target || !container.contains(target)) return;
+    onChange(normalizeSortValue(target.getAttribute("data-sort")));
+  });
+}
+
 function initEvents() {
   const themeToggle = $("theme-toggle");
   if (themeToggle) {
@@ -1824,21 +1852,21 @@ function initEvents() {
     positionCalendarPopover();
   });
 
-  const sortSelect = $("sort-select");
-  if (sortSelect) {
-    sortSelect.addEventListener("change", () => {
-      state.feed.sort = sortSelect.value;
-      loadFeed(true);
-    });
-  }
-  const bmSortSelect = $("bm-sort-select");
-  if (bmSortSelect) {
-    bmSortSelect.value = state.bookmarks.sort;
-    bmSortSelect.addEventListener("change", () => {
-      state.bookmarks.sort = bmSortSelect.value === "trending" ? "trending" : "latest";
-      renderBookmarks();
-    });
-  }
+  // 정렬 세그먼트 토글 — 네이티브 <select> 대신 버튼 한 번으로 최신순 ↔ 인기순 전환
+  bindSortSegmented("sort-segmented", (value) => {
+    if (state.feed.sort === value) return;
+    state.feed.sort = value;
+    syncSortSegmented("sort-segmented", value);
+    loadFeed(true);
+  });
+  syncSortSegmented("sort-segmented", state.feed.sort);
+  bindSortSegmented("bm-sort-segmented", (value) => {
+    if (state.bookmarks.sort === value) return;
+    state.bookmarks.sort = value;
+    syncSortSegmented("bm-sort-segmented", value);
+    renderBookmarks();
+  });
+  syncSortSegmented("bm-sort-segmented", state.bookmarks.sort);
 
   // 날짜 선택 커스텀 달력 팝오버 — 메인 피드 · 북마크 공용 바인딩
   bindDatePicker("feed");

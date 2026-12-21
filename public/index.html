@@ -78,13 +78,10 @@
               <div id="cal-grid" class="cal-grid" role="grid" aria-labelledby="cal-title"></div>
             </div>
           </div>
-          <label class="sort-pick">
-            <span class="sr-only">정렬</span>
-            <select id="sort-select" aria-label="정렬">
-              <option value="latest" selected>최신순</option>
-              <option value="trending">인기순</option>
-            </select>
-          </label>
+          <div id="sort-segmented" class="sort-segmented" role="group" aria-label="정렬">
+            <button type="button" class="sort-seg-btn active" data-sort="latest" aria-pressed="true">최신순</button>
+            <button type="button" class="sort-seg-btn" data-sort="trending" aria-pressed="false">인기순</button>
+          </div>
         </div>
       </section>
 
@@ -142,13 +139,10 @@
               <div id="bm-cal-grid" class="cal-grid" role="grid" aria-labelledby="bm-cal-title"></div>
             </div>
           </div>
-          <label class="sort-pick">
-            <span class="sr-only">정렬</span>
-            <select id="bm-sort-select" aria-label="북마크 정렬">
-              <option value="latest" selected>최신순</option>
-              <option value="trending">인기순</option>
-            </select>
-          </label>
+          <div id="bm-sort-segmented" class="sort-segmented" role="group" aria-label="북마크 정렬">
+            <button type="button" class="sort-seg-btn active" data-sort="latest" aria-pressed="true">최신순</button>
+            <button type="button" class="sort-seg-btn" data-sort="trending" aria-pressed="false">인기순</button>
+          </div>
         </div>
       </section>
 
