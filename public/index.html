@@ -13,9 +13,17 @@
 <body>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
 
-  <header class="site-header">
+  <!-- 모바일 전용 브랜드 행(스크롤되면 위로 사라짐) — 좁은 화면에서 계정/테마 버튼(#header-actions)이 이 행으로 옮겨진다 -->
+  <div id="mobile-brand-bar" class="mobile-brand-bar">
+    <a class="brand" href="#/feed" aria-label="AI·VIBE NEWS 홈">
+      <span class="brand-name">AI·VIBE NEWS</span>
+    </a>
+  </div>
+
+  <!-- 항상 상단 고정: 뉴스·북마크·상태 + 검색 (데스크톱은 브랜드·계정 버튼도 이 줄에 포함) -->
+  <header class="site-header" id="site-header">
     <div class="header-inner">
-      <a class="brand" href="#/feed" aria-label="AI·VIBE NEWS 홈">
+      <a class="brand header-brand" href="#/feed" aria-label="AI·VIBE NEWS 홈">
         <span class="brand-name">AI·VIBE NEWS</span>
       </a>
 
@@ -31,7 +39,7 @@
         <button type="submit" class="search-submit">검색</button>
       </form>
 
-      <div class="header-actions">
+      <div id="header-actions" class="header-actions">
         <span id="auth-email" class="auth-email hidden"></span>
         <button id="auth-login-btn" class="text-btn" type="button" aria-label="로그인">로그인</button>
         <button id="auth-logout-btn" class="text-btn hidden" type="button" aria-label="로그아웃">로그아웃</button>

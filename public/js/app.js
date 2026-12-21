@@ -554,22 +554,29 @@ function categoryTabOptions() {
 }
 
 // 선택된 탭이 화면 밖이면 가로 스크롤만 최소한으로 움직여 보이게 한다(세로 스크롤 유발 금지).
-function revealActiveCategoryTab(container, activeButton) {
+// smooth === true(스와이프 전환 등)이면 선택 탭이 탭 바 가운데로 부드럽게 들어오도록 scrollIntoView 한다.
+function revealActiveCategoryTab(container, activeButton, smooth) {
   if (!container || !activeButton) return;
+  if (smooth && typeof activeButton.scrollIntoView === "function") {
+    activeButton.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+    return;
+  }
   const left = activeButton.offsetLeft;
   const right = left + activeButton.offsetWidth;
   if (left < container.scrollLeft) container.scrollLeft = Math.max(0, left - 8);
   else if (right > container.scrollLeft + container.clientWidth) container.scrollLeft = right - container.clientWidth + 8;
 }
 
-function renderCategoryTabs() {
+function renderCategoryTabs(options) {
+  const smooth = Boolean(options && options.smooth);
   const container = $("category-tabs");
   if (!container) return;
-  const options = categoryTabOptions();
+  const prevScrollLeft = container.scrollLeft || 0;
+  const tabs = categoryTabOptions();
   container.replaceChildren();
   let activeButton = null;
-  for (let i = 0; i < options.length; i++) {
-    const opt = options[i];
+  for (let i = 0; i < tabs.length; i++) {
+    const opt = tabs[i];
     const active = state.feed.category === opt.key;
     const button = el(
       "button",
@@ -580,9 +587,7 @@ function renderCategoryTabs() {
         "aria-selected": active ? "true" : "false",
         dataset: { category: opt.key || "all" },
         onClick: () => {
-          state.feed.category = opt.key;
-          renderCategoryTabs();
-          if (state.view === "feed") loadFeed(true);
+          setFeedCategory(opt.key);
         },
       },
       [opt.label]
@@ -590,8 +595,72 @@ function renderCategoryTabs() {
     if (active) activeButton = button;
     container.appendChild(button);
   }
-  revealActiveCategoryTab(container, activeButton);
+  // 다시 그려도 탭 바의 가로 스크롤 위치가 0 으로 튀지 않게 복원한 뒤 선택 탭을 보이게 한다.
+  container.scrollLeft = prevScrollLeft;
+  revealActiveCategoryTab(container, activeButton, smooth);
   updateCategoryTabFade("feed");
+}
+
+// 피드 분류 탭을 바꾸고 다시 불러온다. 탭 클릭과 좌우 스와이프가 함께 쓴다.
+function setFeedCategory(key, options) {
+  if (state.feed.category === key) return false;
+  state.feed.category = key;
+  renderCategoryTabs({ smooth: Boolean(options && options.smoothTab) });
+  if (state.view === "feed") {
+    loadFeed(true);
+    revealFeedStartIfHidden();
+  }
+  return true;
+}
+
+// 스와이프 방향(direction: +1 다음, -1 이전)으로 이웃 분류를 고른다.
+// 범위 밖이면 아무 일도 하지 않고 false.
+function switchCategoryByDirection(scope, direction) {
+  const order = categoryTabOptions().map((opt) => opt.key);
+  const current = scope === "bookmarks" ? state.bookmarks.category : state.feed.category;
+  const index = order.indexOf(current);
+  const nextIndex = index + direction;
+  if (index < 0 || nextIndex < 0 || nextIndex >= order.length) return false;
+  const next = order[nextIndex];
+  if (scope === "bookmarks") return setBookmarkCategory(next, { smoothTab: true });
+  return setFeedCategory(next, { smoothTab: true });
+}
+
+// 기사 목록이 이미 고정 필터 바 뒤로 지나갔을 때만, 새 분류 목록의 시작(“오늘의 뉴스” 헤드)이
+// 고정 바 바로 아래에 오도록 부드럽게 되돌린다. 화면 맨 위(히어로가 보일 때)에서는 아무것도 하지 않는다.
+function revealFeedStartIfHidden() {
+  const header = document.querySelector(".site-header");
+  const filters = document.querySelector("#view-feed .filters");
+  const head = document.querySelector("#view-feed .feed-head");
+  if (!header || !filters || !head) return;
+  const stickyBottom = header.getBoundingClientRect().height + filters.getBoundingClientRect().height;
+  const rect = head.getBoundingClientRect();
+  if (rect.top >= stickyBottom - 1) return;
+  const naturalTop = rect.top + window.scrollY;
+  const target = Math.max(0, naturalTop - stickyBottom + 2);
+  if (Math.abs(window.scrollY - target) > 4) window.scrollTo({ top: target, behavior: "smooth" });
+}
+
+function revealBookmarksStartIfHidden() {
+  const header = document.querySelector(".site-header");
+  const filters = document.querySelector("#view-bookmarks .bookmarks-filters");
+  const list = $("bookmarks-list");
+  if (!header || !filters || !list) return;
+  const stickyBottom = header.getBoundingClientRect().height + filters.getBoundingClientRect().height;
+  const rect = list.getBoundingClientRect();
+  if (rect.top >= stickyBottom - 1) return;
+  const naturalTop = rect.top + window.scrollY;
+  const target = Math.max(0, naturalTop - stickyBottom - 4);
+  if (Math.abs(window.scrollY - target) > 4) window.scrollTo({ top: target, behavior: "smooth" });
+}
+
+// 북마크 분류 탭을 바꾸고 다시 그린다.
+function setBookmarkCategory(key, options) {
+  if (state.bookmarks.category === key) return false;
+  state.bookmarks.category = key;
+  renderBookmarks({ smoothTab: Boolean(options && options.smoothTab) });
+  revealBookmarksStartIfHidden();
+  return true;
 }
 
 // 기사 카드의 카테고리 라벨을 눌렀을 때 — 해당 카테고리 필터를 바로 적용한다.
@@ -608,7 +677,6 @@ function applyCategoryFromCard(rawCategory) {
     window.scrollTo({ top: 0, behavior: "smooth" });
     return;
   }
-
   state.feed.category = key;
   renderCategoryTabs();
 
@@ -625,20 +693,22 @@ function applyCategoryFromCard(rawCategory) {
 
 // 북마크 화면 카테고리 탭: 현재 날짜 필터 범위 안의 북마크 건수를 내부적으로만 계산해 빈 탭 흐림 처리에 쓴다.
 // 탭 옆 건수 숫자는 표시하지 않는다(탭 이름만 표시).
-function renderBookmarksCategoryTabs() {
+function renderBookmarksCategoryTabs(options) {
+  const smooth = Boolean(options && options.smooth);
   const container = $("bm-category-tabs");
   if (!container) return;
+  const prevScrollLeft = container.scrollLeft || 0;
   const scopeList = filterBookmarksByDate(getBookmarks());
   const counts = {};
   for (let i = 0; i < scopeList.length; i++) {
     const key = normalizeCategoryKey(scopeList[i].category || "", "");
     if (key) counts[key] = (counts[key] || 0) + 1;
   }
-  const options = categoryTabOptions();
+  const tabs = categoryTabOptions();
   container.replaceChildren();
   let activeButton = null;
-  for (let i = 0; i < options.length; i++) {
-    const opt = options[i];
+  for (let i = 0; i < tabs.length; i++) {
+    const opt = tabs[i];
     const active = state.bookmarks.category === opt.key;
     const count = opt.key ? Number(counts[opt.key]) || 0 : scopeList.length;
     const button = el(
@@ -650,8 +720,7 @@ function renderBookmarksCategoryTabs() {
         "aria-selected": active ? "true" : "false",
         dataset: { category: opt.key || "all" },
         onClick: () => {
-          state.bookmarks.category = opt.key;
-          renderBookmarks();
+          setBookmarkCategory(opt.key);
         },
       },
       [opt.label]
@@ -659,7 +728,8 @@ function renderBookmarksCategoryTabs() {
     if (active) activeButton = button;
     container.appendChild(button);
   }
-  revealActiveCategoryTab(container, activeButton);
+  container.scrollLeft = prevScrollLeft;
+  revealActiveCategoryTab(container, activeButton, smooth);
   updateCategoryTabFade("bookmarks");
 }
 
@@ -1120,6 +1190,8 @@ async function handleVote(card, button) {
 function renderFeed() {
   const container = $("feed");
   if (!container) return;
+  container.classList.remove("is-refreshing");
+  container.removeAttribute("aria-busy");
   container.replaceChildren();
   const items = state.feed.items;
   if (!items.length) {
@@ -1151,7 +1223,15 @@ async function loadFeed(reset) {
     feed.done = false;
     feed.items = [];
     const container = $("feed");
-    if (container) container.replaceChildren(el("p", { class: "empty-note", text: "기사를 불러오는 중입니다…" }));
+    if (container) {
+      // 이미 기사가 그려져 있으면 지우지 않고 살짝 흐리게 유지해 번쩍임과 높이 급변을 막는다.
+      if (container.querySelector(".article-item")) {
+        container.classList.add("is-refreshing");
+        container.setAttribute("aria-busy", "true");
+      } else {
+        container.replaceChildren(el("p", { class: "empty-note", text: "기사를 불러오는 중입니다…" }));
+      }
+    }
   }
   updateFeedHeading();
 
@@ -1205,6 +1285,8 @@ async function loadFeed(reset) {
   } catch (err) {
     const container = $("feed");
     if (container) {
+      container.classList.remove("is-refreshing");
+      container.removeAttribute("aria-busy");
       container.replaceChildren(
         el("p", { class: "empty-note", text: "기사를 불러오지 못했습니다: " + (err && err.message ? err.message : "오류") })
       );
@@ -2176,12 +2258,12 @@ function renderBookmarksSummary(total, shown) {
   summaryEl.textContent = bits.concat(countText).join(" · ");
 }
 
-function renderBookmarks() {
+function renderBookmarks(options) {
   const container = $("bookmarks-list");
   if (!container) return;
   const all = getBookmarks();
   // 필터 UI(카테고리 탭 건수 · 날짜 트리거 · 요약)를 먼저 현재 상태로 갱신한다.
-  renderBookmarksCategoryTabs();
+  renderBookmarksCategoryTabs({ smooth: Boolean(options && options.smoothTab) });
   renderDateTrigger("bookmarks");
   syncSortSegmented("bm-sort-segmented", state.bookmarks.sort);
   const visible = filterAndSortBookmarks(all);
@@ -2317,6 +2399,158 @@ function bindSortSegmented(containerId, onChange) {
   });
 }
 
+// ---------------------------------------------------------------------------
+// 헤더 레이아웃 · 고정 오프셋
+// ---------------------------------------------------------------------------
+function isMobileHeaderLayout() {
+  if (typeof window.matchMedia === "function") {
+    try {
+      return window.matchMedia("(max-width: 720px)").matches;
+    } catch (err) {
+      return false;
+    }
+  }
+  return false;
+}
+
+// 좁은 화면에서는 계정/테마 버튼(#header-actions)을 비고정 브랜드 행으로 옮겨 고정 헤더를 슬림하게 유지한다.
+function layoutHeaderActions() {
+  const actions = $("header-actions");
+  const mobileBar = $("mobile-brand-bar");
+  const headerInner = document.querySelector(".site-header .header-inner");
+  if (!actions || !mobileBar || !headerInner) return;
+  const target = isMobileHeaderLayout() ? mobileBar : headerInner;
+  if (actions.parentElement !== target) target.appendChild(actions);
+  syncStickyOffset();
+}
+
+// 고정 헤더 높이를 --header-h 로 알려 필터 바가 헤더 바로 아래에 붙게 한다.
+function syncStickyOffset() {
+  const header = document.querySelector(".site-header");
+  if (!header || typeof header.getBoundingClientRect !== "function") return;
+  const height = header.getBoundingClientRect().height || 0;
+  document.documentElement.style.setProperty("--header-h", Math.max(0, Math.round(height)) + "px");
+}
+
+// ---------------------------------------------------------------------------
+// 좌우 터치 스와이프로 분류 전환 (뉴스 피드 · 북마크)
+//  - 세로 스크롤(|dy| 우세)은 건드리지 않는다: touchmove·touchend 모두 같은 비율(|dx| >= |dy| * 1.25)로 판정
+//  - 최소 이동 52px, 화면 좌우 20px 시스템 제스처 데드존은 무시
+//  - 가로 스크롤 영역(분류 탭 바·표·코드·칩·입력·팝오버·모달 등)에서 시작한 제스처는 무시
+// ---------------------------------------------------------------------------
+const SWIPE = { minDistance: 52, edgeZone: 20, dominance: 1.25, maxDurationMs: 1200 };
+const SWIPE_BLOCK_SELECTOR = [
+  ".filters",
+  ".category-tabs-wrap",
+  ".category-tabs",
+  ".date-popover",
+  ".search-form",
+  ".modal-backdrop",
+  "#auth-modal",
+  ".table-wrap",
+  ".chip-row",
+  ".turnstile-container",
+  ".toast",
+  "input",
+  "textarea",
+  "select",
+  "pre",
+  "code",
+  "table",
+  "[contenteditable='true']",
+  "[contenteditable='']",
+].join(", ");
+const swipe = { active: false, x: 0, y: 0, startedAt: 0, view: "" };
+
+function hasHorizontalScrollAncestor(node, boundary) {
+  let current = node instanceof Element ? node : null;
+  while (current && current !== boundary && current !== document.body) {
+    if (current.scrollWidth - current.clientWidth > 2) {
+      const style = window.getComputedStyle ? window.getComputedStyle(current) : null;
+      const overflowX = style ? style.overflowX : "";
+      if (overflowX === "auto" || overflowX === "scroll") return true;
+    }
+    current = current.parentElement;
+  }
+  return false;
+}
+
+function swipeViewElement(view) {
+  return document.querySelector(view === "bookmarks" ? "#view-bookmarks" : "#view-feed");
+}
+
+function onSwipeStart(event) {
+  swipe.active = false;
+  if (!event.touches || event.touches.length !== 1) return;
+  const view = state.view;
+  if (view !== "feed" && view !== "bookmarks") return;
+  if (state.authModal.open || state.calendar.open) return;
+  const touch = event.touches[0];
+  const width = window.innerWidth || document.documentElement.clientWidth || 0;
+  if (touch.clientX < SWIPE.edgeZone || (width > 0 && touch.clientX > width - SWIPE.edgeZone)) return;
+  const target = event.target instanceof Element ? event.target : null;
+  if (!target) return;
+  if (target.closest(SWIPE_BLOCK_SELECTOR)) return;
+  const viewEl = swipeViewElement(view);
+  if (!viewEl || !viewEl.contains(target)) return;
+  if (hasHorizontalScrollAncestor(target, viewEl)) return;
+  swipe.active = true;
+  swipe.x = touch.clientX;
+  swipe.y = touch.clientY;
+  swipe.startedAt = Date.now();
+  swipe.view = view;
+}
+
+function onSwipeMove(event) {
+  if (!swipe.active) return;
+  if (!event.touches || event.touches.length !== 1) {
+    swipe.active = false;
+    return;
+  }
+  const touch = event.touches[0];
+  const dx = touch.clientX - swipe.x;
+  const dy = touch.clientY - swipe.y;
+  const adx = Math.abs(dx);
+  const ady = Math.abs(dy);
+  if (adx < 10 && ady < 10) return;
+  // 세로 스크롤 의도(|dy| 우세)가 보이면 이번 제스처의 스와이프 전환을 포기한다.
+  if (adx < ady * SWIPE.dominance) {
+    if (ady > 12) swipe.active = false;
+  }
+}
+
+function onSwipeEnd(event) {
+  if (!swipe.active) return;
+  const view = swipe.view;
+  const startX = swipe.x;
+  const startY = swipe.y;
+  const startedAt = swipe.startedAt;
+  swipe.active = false;
+  if (Date.now() - startedAt > SWIPE.maxDurationMs) return;
+  const touch = event.changedTouches && event.changedTouches[0];
+  if (!touch) return;
+  const dx = touch.clientX - startX;
+  const dy = touch.clientY - startY;
+  const adx = Math.abs(dx);
+  const ady = Math.abs(dy);
+  if (adx < SWIPE.minDistance) return;
+  if (adx < ady * SWIPE.dominance) return;
+  if (state.view !== view) return;
+  // 왼쪽으로 밀면( dx < 0 ) 다음 분류, 오른쪽으로 밀면 이전 분류.
+  switchCategoryByDirection(view, dx < 0 ? 1 : -1);
+}
+
+function onSwipeCancel() {
+  swipe.active = false;
+}
+
+function bindCategorySwipe() {
+  document.addEventListener("touchstart", onSwipeStart, { passive: true });
+  document.addEventListener("touchmove", onSwipeMove, { passive: true });
+  document.addEventListener("touchend", onSwipeEnd, { passive: true });
+  document.addEventListener("touchcancel", onSwipeCancel, { passive: true });
+}
+
 function initEvents() {
   const themeToggle = $("theme-toggle");
   if (themeToggle) {
@@ -2375,7 +2609,21 @@ function initEvents() {
     updateCategoryTabFade("feed");
     updateCategoryTabFade("bookmarks");
     positionCalendarPopover();
+    layoutHeaderActions();
   });
+  // 헤더 높이가 바뀌면(폰트 로드·관리자 메뉴 노출·회전 등) 고정 필터 오프셋을 다시 맞춘다.
+  const siteHeaderEl = document.querySelector(".site-header");
+  if (siteHeaderEl && typeof ResizeObserver === "function") {
+    new ResizeObserver(() => syncStickyOffset()).observe(siteHeaderEl);
+  }
+  if (typeof window.matchMedia === "function") {
+    const mq = window.matchMedia("(max-width: 720px)");
+    if (mq && typeof mq.addEventListener === "function") mq.addEventListener("change", layoutHeaderActions);
+    else if (mq && typeof mq.addListener === "function") mq.addListener(layoutHeaderActions);
+  }
+
+  // 좌우 터치 스와이프로 분류(카테고리) 전환
+  bindCategorySwipe();
 
   // 정렬 세그먼트 토글 — 네이티브 <select> 대신 버튼 한 번으로 최신순 ↔ 인기순 전환
   bindSortSegmented("sort-segmented", (value) => {
@@ -2533,6 +2781,8 @@ function initEvents() {
 async function init() {
   initTheme();
   registerServiceWorker();
+  // 모바일에서는 계정/테마 버튼을 비고정 브랜드 행으로 옮겨 고정 헤더를 슬림하게 만든다.
+  layoutHeaderActions();
 
   // 북마크·관리자 메뉴를 첫 화면부터 올바르게 그리도록 로그인 상태를 먼저 확인한다.
   await initAuth();

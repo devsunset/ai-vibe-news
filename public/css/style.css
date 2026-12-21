@@ -78,11 +78,12 @@ body.modal-open { overflow: hidden; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* ---------- 헤더 ---------- */
+/* 모바일 전용 브랜드 행 — 좁은 화면에서만 보이고 스크롤되면 위로 사라진다(비고정) */
+.mobile-brand-bar { display: none; }
+/* 항상 상단 고정되는 슬림 헤더: 불투명 배경(var(--bg)) + 1px hairline */
 .site-header {
   position: sticky; top: 0; z-index: 50;
-  background: color-mix(in srgb, var(--bg) 94%, transparent);
-  backdrop-filter: saturate(180%) blur(8px);
-  -webkit-backdrop-filter: saturate(180%) blur(8px);
+  background: var(--bg);
   border-bottom: 1px solid var(--border);
 }
 .header-inner {
@@ -165,7 +166,12 @@ body.modal-open { overflow: hidden; }
 }
 
 /* ---------- 필터 (딱 2줄: 카테고리 탭 1줄 + 드롭다운 1줄) ---------- */
+/* 스크롤 중에도 분류 탭·날짜·정렬을 항상 상단에 고정한다.
+   고정 헤더 바로 아래(top: var(--header-h, 0px))에 붙고, 불투명 배경 + hairline 으로
+   뒤로 지나가는 기사가 비치지 않게 한다. */
 .filters {
+  position: sticky; top: var(--header-h, 0px); z-index: 40;
+  background: var(--bg);
   border-top: 1px solid var(--ink); border-bottom: 1px solid var(--border);
   padding: 0 0 10px; display: flex; flex-direction: column; gap: 8px;
 }
@@ -315,6 +321,10 @@ html[data-theme="dark"] .date-popover { box-shadow: 0 12px 32px rgba(0, 0, 0, 0.
 
 /* ---------- 기사 목록 ---------- */
 .feed { display: flex; flex-direction: column; }
+/* 분류/날짜/정렬 전환으로 다시 불러오는 동안에는 기존 목록을 살짝 흐리게 유지해
+   빈 화면·로딩 문구로 번쩍이지 않게 한다. */
+.feed { transition: opacity 0.14s ease; }
+.feed.is-refreshing { opacity: 0.45; pointer-events: none; }
 .article-item { padding: 20px 0; border-bottom: 1px solid var(--border); }
 .feed > .article-item:first-child { padding-top: 14px; }
 .article-meta {
@@ -653,20 +663,22 @@ html[data-theme="dark"] .modal-card { box-shadow: 0 16px 48px rgba(0, 0, 0, 0.6)
 }
 
 @media (max-width: 720px) {
-  .header-inner { padding: 8px 16px; gap: 6px 10px; }
-  .brand { order: 1; }
-  .header-actions { order: 2; margin-left: auto; }
-  .nav {
-    order: 3; width: 100%; margin: 0 -16px; padding: 0 16px;
-    overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none;
-    border-top: 1px solid var(--border);
+  /* 브랜드·계정·테마 버튼 행: 일반 흐름(비고정) → 스크롤되면 위로 사라진다 */
+  .mobile-brand-bar {
+    display: flex; align-items: center; gap: 6px;
+    max-width: var(--maxw); margin: 0 auto; padding: 8px 16px 4px;
   }
-  .nav::-webkit-scrollbar { display: none; }
-  .nav-link { flex: 0 0 auto; min-height: 40px; padding: 8px 12px; }
-  .search-form { order: 4; width: 100%; margin-left: 0; }
-  .search-form input { flex: 1; width: auto; min-height: 40px; padding: 8px 12px; font-size: 0.9rem; }
-  .search-submit { min-height: 40px; padding: 0 14px; }
-  .text-btn { min-height: 40px; padding: 0 9px; }
+  .mobile-brand-bar .brand { margin-right: auto; }
+  .site-header .header-brand { display: none; }
+  /* 고정 슬림 바: 뉴스·북마크·상태 + 검색 한 줄 */
+  .header-inner { padding: 5px 16px; gap: 6px; min-height: 0; flex-wrap: nowrap; }
+  .nav { flex: 0 0 auto; width: auto; margin: 0; padding: 0; overflow-x: visible; border-top: 0; }
+  .nav-link { flex: 0 0 auto; min-height: 36px; padding: 6px 7px; font-size: 0.86rem; }
+  .nav-link[data-nav="feed"] { padding-left: 0; }
+  .search-form { flex: 1 1 auto; width: auto; min-width: 0; margin-left: 0; }
+  .search-form input { flex: 1 1 auto; width: auto; min-width: 0; min-height: 36px; padding: 6px 8px; font-size: 0.83rem; }
+  .search-submit { min-height: 36px; padding: 0 10px; }
+  .text-btn { min-height: 36px; padding: 0 9px; font-size: 0.77rem; }
   .header-actions { gap: 4px; }
   .auth-email { max-width: 68px; font-size: 0.72rem; }
   .modal-card { padding: 16px; }
@@ -674,7 +686,7 @@ html[data-theme="dark"] .modal-card { box-shadow: 0 16px 48px rgba(0, 0, 0, 0.6)
   .feed-title { font-size: 1.34rem; }
   .feed-subtitle { font-size: 0.84rem; }
   .filters { gap: 6px; padding-bottom: 8px; }
-  .cat-tab { padding: 8px 10px; font-size: 0.82rem; min-height: 38px; }
+  .cat-tab { padding: 8px 10px; font-size: 0.82rem; min-height: 36px; }
   .filter-controls {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 6px; justify-content: stretch;
