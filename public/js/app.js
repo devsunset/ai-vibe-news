@@ -786,13 +786,21 @@ function createCard(card, options) {
     : el("span", { text: titleText });
   const title = el("h2", { class: "article-title" }, [titleLink]);
 
-  // 3) 원문 보기 ↗ — 한국어 기사 제목 바로 아래 소프트 버튼 (모든 기사 공통 · 원문 제목 텍스트는 표시하지 않음)
+  // 3) 원문 제목 + 원문 보기 ↗ — 한국어 제목 바로 아래 한 줄 (한국어 기사라 제목이 같으면 원문 보기 버튼만)
+  const origTitleText = String(card.title_orig || "").trim();
+  const origTitle =
+    origTitleText && origTitleText !== String(titleText).trim()
+      ? el("p", { class: "article-orig-title", text: origTitleText })
+      : null;
   const originLink = href
     ? el("a", { class: "card-btn article-origin", href, target: "_blank", rel: "noopener noreferrer", text: "원문 보기 ↗" })
     : null;
-  const origRow = originLink ? el("div", { class: "article-orig-row" }, [originLink]) : null;
+  const origRowChildren = [];
+  if (origTitle) origRowChildren.push(origTitle);
+  if (originLink) origRowChildren.push(originLink);
+  const origRow = origRowChildren.length ? el("div", { class: "article-orig-row" }, origRowChildren) : null;
 
-  // 4) 핵심 한줄 요약 (기존 '왜 중요할까' 라벨 → '핵심 한줄 요약') — 원문 보기 버튼 아래 강조 줄
+  // 4) 핵심 한줄 요약 (기존 '왜 중요할까' 라벨 → '핵심 한줄 요약') — 원문 제목 줄 아래 강조 줄
   const keyLine = summary.why_it_matters
     ? el("div", { class: "article-why" }, [
         el("strong", { class: "article-why-label", text: "핵심 한줄 요약" }),
@@ -908,7 +916,7 @@ function createCard(card, options) {
   );
   const actionsLeft = el("div", { class: "card-actions-left" }, actionButtons);
   const foot = el("div", { class: "card-actions" }, [actionsLeft]);
-  // 카드 위→아래: 메타 → 제목 → 원문 보기 → 핵심 한줄 요약 → 3줄 요약 → 바로 해볼 것 → #태그 → (참고 정보) → 액션 바
+  // 카드 위→아래: 메타 → 제목 → 원문제목(+원문 보기) → 핵심 한줄 요약 → 3줄 요약 → 바로 해볼 것 → #태그 → (참고 정보) → 액션 바
   const children = [meta, title, origRow, keyLine, summaryBox, actionTipBox, tagsBox, extraBox, foot];
   return el("article", { class: "article-item" }, children);
 }
