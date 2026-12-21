@@ -578,7 +578,7 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
         if not dry and status == "failed":
             await notifier.send("🚨 ai-vibe-news 크롤러 전체 실패: 모든 소스에서 기사를 가져오지 못했습니다. /api/health 를 확인하세요.")
 
-        # -------- 10) KV 핫 캐시 (일 4회 배치 × 4키 = 16쓰기/일) --------
+        # -------- 10) KV 핫 캐시 (일 5회 배치 × 4키 = 20쓰기/일) --------
         top5 = await publisher.fetch_top5()
         # 첫 화면에서 30개 이상을 바로 읽을 수 있도록 핫 캐시에 60건을 담는다(API limit 최대 100).
         # 기본 정렬이 최신순(latest)이므로 home_page1 도 published_at DESC 최신순으로 저장한다(today_top5 는 score DESC 유지).

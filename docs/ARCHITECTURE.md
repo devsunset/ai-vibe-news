@@ -13,7 +13,7 @@
   · GitHub Trending + Releases Atom  · AI 기업 공식 블로그·개발도구·미디어·커뮤니티 RSS
   · Google News 쿼리 피드            · 국내 AI·IT·바이브코딩 YouTube 채널 34곳 (feeds/videos.xml RSS)
         │
-        ▼  GitHub Actions  cron: KST 07·12·18·23 (UTC 22,03,09,14) · concurrency: crawl-pipeline
+        ▼  GitHub Actions  cron: KST 00:30·07·12·18·23 (UTC 15:30,22,03,09,14) · concurrency: crawl-pipeline
 [Python 3.12 — 파이프라인]
   ├─ Circuit Breaker: 소스별 asyncio wait_for 8s(YouTube 30s), 3회 연속 실패 → OPEN(180분 쿨다운)
   ├─ Agent 1 Extractor: trafilatura 원문 본문 메모리 추출(최대 3,000자, 디스크/DB 미저장)
@@ -36,7 +36,7 @@
   ├─ Functions: news · dates · search · vote(Turnstile) · health · auth · bookmarks · admin/status · admin/sources
   ├─ D1 (5GB): articles + articles_fts(FTS5, 3종 트리거) + source_health + crawl_sources + crawler_runs
   │            + vote_ledger + users + user_bookmarks
-  ├─ KV (일 10만 읽기, 일 1,000 쓰기): 핫캐시 4키만 사용(배치 4회 × 4키 = 16 쓰기/일)
+  ├─ KV (일 10만 읽기, 일 1,000 쓰기): 핫캐시 4키만 사용(배치 5회 × 4키 = 20 쓰기/일)
   ├─ Vectorize: 1024차원(cosine) 인덱스 — EMBEDDING_SPACE=bge-m3-1024
   └─ Workers AI: 질의 임베딩 1회(@cf/baai/bge-m3) + 배치 임베딩(REST)
 ```
@@ -228,7 +228,7 @@
 
 ## 6. GitHub Actions 워크플로 (`crawl-and-build.yml`)
 
-- `on.schedule`: `0 22,3,9,14 * * *` (UTC) = KST 07:00 · 12:00 · 18:00 · 23:00. `workflow_dispatch` 로 수동 실행과 `dry_run`(로컬 SQLite 스모크)을 지원합니다.
+- `on.schedule`: `30 15 * * *` + `0 22,3,9,14 * * *` (UTC) = KST 00:30 · 07:00 · 12:00 · 18:00 · 23:00. `workflow_dispatch` 로 수동 실행과 `dry_run`(로컬 SQLite 스모크)을 지원합니다.
 - `concurrency: crawl-pipeline`, `cancel-in-progress: false` (Cron 지연 시 순차 실행).
 - `permissions: contents: read, models: read` (GitHub Models 3차 폴백에 필요).
 - 서드파티 액션은 **커밋 SHA 핀닝**:
@@ -343,9 +343,9 @@ PY
 | Cloudflare Pages | 무제한 대역폭, 빌드 월 500회 | 정적 자산 + Functions |
 | Pages Functions | 일 100,000 요청, CPU 10ms | RRF 경량 병합 |
 | D1 | 5GB, 일 500만 읽기, 일 10만 쓰기 | 쓰기는 배치 적재 + 상태 기록 + 회원가입·북마크·투표·관리자 소스 관리 |
-| KV | 일 10만 읽기, 일 1,000 쓰기 | 핫캐시 4키 × 4배치 = 16 쓰기/일 |
+| KV | 일 10만 읽기, 일 1,000 쓰기 | 핫캐시 4키 × 5배치 = 20 쓰기/일 |
 | Vectorize | 무료 플랜 벡터 한도 내 | 기사 1건당 1벡터(1024차원) |
 | Workers AI | 일 10,000 Neurons | 검색 질의 임베딩 + 신규 기사 배치 임베딩(`@cf/baai/bge-m3`) |
-| GitHub Actions | Public 저장소 무제한 | 일 4회 × 2분 내외, `concurrency` 로 중복 방지 |
+| GitHub Actions | Public 저장소 무제한 | 일 5회 × 2분 내외, `concurrency` 로 중복 방지 |
 | Gemini / Groq / GitHub Models | 각 무료 티어 | 8건 배치 요약 (3단 폴백) |
 | Cloudflare Turnstile | 무료 | 유용해요 투표 봇 검증 |

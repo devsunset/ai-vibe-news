@@ -59,6 +59,10 @@ const state = {
   feed: {
     date: initialToday,
     dateMode: "today",
+    // 사용자가 달력에서 날짜를 직접 고르지 않은 기본 '오늘' 모드 여부.
+    // 자정(KST) 직후 오늘 기사가 0건일 때 최신 기사가 있는 날짜로 자동 폴백하는 데 쓴다.
+    autoToday: true,
+    fallbackDate: "",
     category: "",
     sort: "latest",
     cursor: null,
@@ -207,6 +211,19 @@ function dateEntry(dateStr) {
     if (list[i].date === dateStr) return list[i];
   }
   return null;
+}
+
+// 날짜 인덱스(최신 날짜 내림차순)에서 excludeDate 를 제외하고 기사가 1건 이상 있는
+// 가장 최근 날짜를 찾는다. 없으면 "".
+function latestAvailableDate(excludeDate) {
+  const list = state.dates.list || [];
+  for (let i = 0; i < list.length; i++) {
+    const entry = list[i];
+    if (!entry || !entry.date) continue;
+    if (excludeDate && entry.date === excludeDate) continue;
+    if ((Number(entry.total) || 0) > 0) return entry.date;
+  }
+  return "";
 }
 
 function categoryLabel(key) {
@@ -655,9 +672,28 @@ function selectDate(dateStr, mode, scope) {
     renderBookmarks();
     return;
   }
+  // 달력에서 날짜를 직접 고른 뒤에는 자정 폴백을 적용하지 않고 고른 날짜를 그대로 보여 준다.
+  filter.autoToday = false;
+  filter.fallbackDate = "";
+  renderFallbackNote();
   renderDateTrigger("feed");
   renderCategoryTabs();
   if (state.view === "feed") loadFeed(true);
+}
+
+// 자정 직후 오늘 기사가 아직 없을 때 최신 날짜로 폴백했다는 짧은 안내를 표시·숨김.
+function renderFallbackNote() {
+  const noteEl = $("feed-fallback-note");
+  if (!noteEl) return;
+  const feed = state.feed;
+  if (feed.dateMode === "today" && feed.autoToday && feed.fallbackDate) {
+    noteEl.textContent =
+      "오늘(" + state.dates.today + ") 기사가 아직 없어 최신(" + feed.fallbackDate + ") 기사를 먼저 보여 드려요.";
+    noteEl.classList.remove("hidden");
+  } else {
+    noteEl.textContent = "";
+    noteEl.classList.add("hidden");
+  }
 }
 
 function updateFeedHeading() {
@@ -665,7 +701,8 @@ function updateFeedHeading() {
   const summaryEl = $("feed-summary");
   const mode = state.feed.dateMode;
   if (titleEl) {
-    if (!state.feed.date || mode === "all") titleEl.textContent = "전체 뉴스";
+    if (state.feed.fallbackDate) titleEl.textContent = "최신 뉴스";
+    else if (!state.feed.date || mode === "all") titleEl.textContent = "전체 뉴스";
     else if (mode === "today") titleEl.textContent = "오늘의 뉴스";
     else if (mode === "yesterday") titleEl.textContent = "어제의 뉴스";
     else titleEl.textContent = formatKoreanDate(state.feed.date) + " 뉴스";
@@ -686,7 +723,42 @@ function updateFeedHeading() {
   }
 }
 
-async function loadDates() {
+// 자정(KST) 직후에는 오늘(새 날짜)의 기사가 첫 배치 전까지 0건이다.
+// 기본 '오늘' 모드(autoToday)에서 오늘 기사가 0건이면 기사가 있는 가장 최근 날짜로 자동 폴백한다.
+// 달력에서 날짜를 직접 고른 뒤(autoToday === false)에는 폴백하지 않는다.
+function applyAutoTodayFallback() {
+  const feed = state.feed;
+  if (!state.dates.loaded) return false;
+  if (feed.dateMode !== "today" || !feed.autoToday || !state.dates.today) {
+    if (feed.fallbackDate) {
+      feed.fallbackDate = "";
+      renderFallbackNote();
+      return true;
+    }
+    return false;
+  }
+  const today = state.dates.today;
+  const todayEntry = dateEntry(today);
+  const todayTotal = todayEntry ? Number(todayEntry.total) || 0 : 0;
+  let targetDate = today;
+  let fallbackDate = "";
+  if (todayTotal === 0) {
+    const latest = latestAvailableDate(today);
+    if (latest) {
+      targetDate = latest;
+      fallbackDate = latest;
+    }
+  }
+  const changed = feed.date !== targetDate || feed.fallbackDate !== fallbackDate;
+  feed.date = targetDate;
+  feed.fallbackDate = fallbackDate;
+  renderFallbackNote();
+  return changed;
+}
+
+// options.initial === true 이면 상태만 반영하고 피드 로드는 호출자가(onRouteChange) 맡는다.
+async function loadDates(options) {
+  const isInitial = Boolean(options && options.initial);
   try {
     const data = await fetchDates();
     if (!data || !Array.isArray(data.dates)) return;
@@ -696,15 +768,7 @@ async function loadDates() {
       state.dates.today = data.today;
       state.dates.yesterday = addDays(data.today, -1);
     }
-    if (state.feed.dateMode === "today" && state.feed.date !== state.dates.today) {
-      state.feed.date = state.dates.today;
-      renderDateTrigger("feed");
-      renderCategoryTabs();
-      renderDateTrigger("bookmarks");
-      if (state.view === "feed") loadFeed(true);
-      else if (state.view === "bookmarks") renderBookmarks();
-      return;
-    }
+    const changed = applyAutoTodayFallback();
     renderDateTrigger("feed");
     renderCategoryTabs();
     renderDateTrigger("bookmarks");
@@ -714,6 +778,7 @@ async function loadDates() {
       renderCalendar();
       positionCalendarPopover();
     }
+    if (!isInitial && changed && state.view === "feed") loadFeed(true);
   } catch (err) {
     // 날짜 인덱스를 못 불러와도 기사 목록은 그대로 동작한다.
   }
@@ -1099,6 +1164,28 @@ async function loadFeed(reset) {
       limit: PAGE_SIZE,
     });
     const items = Array.isArray(data.items) ? data.items : [];
+    // 안전망: 날짜 인덱스상 오늘 기사가 있다고 했는데 실제 조회가 0건이어도
+    // 기본 '오늘' 모드에서는 빈 화면 대신 기사가 있는 가장 최근 날짜로 자동 폴백한다.
+    if (
+      reset &&
+      feed.dateMode === "today" &&
+      feed.autoToday &&
+      !feed.category &&
+      items.length === 0 &&
+      state.dates.loaded &&
+      feed.date === state.dates.today
+    ) {
+      const latest = latestAvailableDate(state.dates.today);
+      if (latest) {
+        feed.date = latest;
+        feed.fallbackDate = latest;
+        feed.pendingReset = true;
+        renderDateTrigger("feed");
+        renderFallbackNote();
+        renderCategoryTabs();
+        return;
+      }
+    }
     if (reset) {
       feed.items = items;
       feed.generatedAt = data.generated_at || (data.cached ? feed.generatedAt : null);
@@ -2453,8 +2540,9 @@ async function init() {
 
   renderDateTrigger();
   renderCategoryTabs();
+  // 날짜 인덱스를 먼저 받아 두어 자정 직후(오늘 0건) 첫 화면이 빈 목록이 되지 않게 한다.
+  await loadDates({ initial: true });
   onRouteChange();
-  loadDates();
 }
 
 if (document.readyState === "loading") {

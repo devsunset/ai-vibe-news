@@ -2,7 +2,7 @@
 
 **월 유지비 0원(Always Free) AI·바이브 코딩 데일리 뉴스 큐레이션 플랫폼**
 
-GitHub Actions 가 하루 4회(KST 07·12·18·23시) D1 `crawl_sources` 에 등록된 활성 수집 소스(현재 82개 — 메이저 AI 공식 채널·국내 IT·AI 미디어·개발자 도구·커뮤니티·국내 AI·바이브코딩 YouTube 채널 34곳 포함)를 수집해
+GitHub Actions 가 하루 5회(KST 00:30·07·12·18·23시) D1 `crawl_sources` 에 등록된 활성 수집 소스(현재 82개 — 메이저 AI 공식 채널·국내 IT·AI 미디어·개발자 도구·커뮤니티·국내 AI·바이브코딩 YouTube 채널 34곳 포함)를 수집해
 한국어 요약(`핵심 한줄 요약`·`3줄 요약`·`바로 해볼 것`)과 실용/과장 점수·가격 배지를 만들고, Cloudflare 엣지 스택
 (Pages Functions · D1 · KV · Vectorize · Workers AI)에 **Git 커밋 없이 REST API 로 직접 적재**한다.
 
@@ -20,6 +20,7 @@ GitHub Actions (크롤링 · 요약 · 점수 · 임베딩) ──► Cloudflare
 - 크롤링 기사 중심 메인 화면 — 상단 필터는 딱 2줄
 - **1줄 카테고리 밑줄 탭 9종 + `전체`**: `llm` LLM·신규모델 / `opensource` 오픈소스·논문 / `coding` 코딩도구·IDE / `agent` 에이전트·MCP / `infra` 인프라·호스팅 / `local` 로컬AI·하드웨어 / `security` 보안·규제 / `cases` 활용·사례 / `youtube` 유튜브 (좁은 화면은 가로 스와이프)
 - **커스텀 달력 팝오버** (KST 기준): 월 이동, `오늘`·`어제`·`전체 보기` 빠른 선택, 기사가 있는 날은 점 표시 · 정확한 건수는 툴팁과 날짜 트리거에 표시
+- **자정 직후 자동 폴백**: 기본 '오늘' 화면을 열었는데 오늘 기사가 아직 0건이면, 기사가 있는 가장 최근 날짜를 먼저 보여 주고 `오늘(YYYY-MM-DD) 기사가 아직 없어 최신(YYYY-MM-DD) 기사를 먼저 보여 드려요.` 안내를 표시한다 (달력에서 날짜를 직접 고르면 폴백 없이 그 날짜 그대로)
 - **`최신순 | 인기순` 세그먼트 토글** — 첫 페이지 40건(최대 100), 커서 기반 `기사 더 보기`
 
 ### 🗂️ 기사 카드 구조
@@ -76,9 +77,9 @@ GitHub Actions (크롤링 · 요약 · 점수 · 임베딩) ──► Cloudflare
 - RRF 는 top15+top15 경량 병합 (`functions/api/_lib/rrf.js`)
 - 비밀번호 해시는 Web Crypto PBKDF2-SHA256 **10,000회** + 16바이트 랜덤 솔트 (`_lib/auth.js`)
 
-### ② KV 일 4회 배치 핫캐시 전용
+### ② KV 배치 핫캐시 전용(일 5회)
 
-- KV 쓰기는 `publisher.write_hot_cache()` 4키(`today_top5`·`home_page1`·`dates_index`·`latest_meta`) × 4회 = 16회/일
+- KV 쓰기는 `publisher.write_hot_cache()` 4키(`today_top5`·`home_page1`·`dates_index`·`latest_meta`) × 5회 = 20회/일
 - 레이트 리밋은 KV 를 쓰지 않고 `caches.default` IP 버킷을 사용한다 (`_lib/rate_limit.js`)
 
 ### ③ Workers AI 임베딩 (`bge-m3-1024`)
@@ -124,7 +125,7 @@ GitHub Actions (크롤링 · 요약 · 점수 · 임베딩) ──► Cloudflare
 
 ```
 ai-vibe-news/
-├── .github/workflows/crawl-and-build.yml   # cron 일 4회(KST 07·12·18·23) + workflow_dispatch, SHA 핀닝, pip-audit
+├── .github/workflows/crawl-and-build.yml   # cron 일 5회(KST 00:30·07·12·18·23) + workflow_dispatch, SHA 핀닝, pip-audit
 ├── db/schema.sql                           # D1 스키마: articles·articles_fts+3종 트리거·source_health·crawl_sources·crawler_runs·vote_ledger·users·user_bookmarks·인덱스
 ├── scripts/
 │   ├── main.py                             # 파이프라인 엔트리 (--dry-run, --max-articles, --include-disabled)

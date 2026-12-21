@@ -5,7 +5,7 @@
 * D1 쓰기는 (a) 신규 기사 INSERT OR IGNORE 멱등 Upsert, (b) 상태 업데이트,
   (c) source_health / crawler_runs 기록으로만 한정한다. 조회수 쓰기 없음.
 * KV 는 배치가 끝날 때 핫 캐시 키 4개(today_top5, home_page1, latest_meta, dates_index)만
-  덮어쓴다 → 일 4회 배치 기준 KV 쓰기 16회(무료 한도 내).
+  덮어쓴다 → 일 5회 배치 기준 KV 쓰기 20회(무료 한도 내).
 * `dry_run=True` 이면 로컬 SQLite(:memory:)에 같은 스키마로 실제 SQL 을 실행해
   문법·트리거·제약을 검증한다.
 """
