@@ -1,0 +1,421 @@
+# =====================================================================
+# ai-vibe-news v3.1 — 수집 소스 목록 (공식 API / 공식 RSS·Atom / 공개 페이지)
+# ---------------------------------------------------------------------
+# type:
+#   hn_algolia         Hacker News Algolia 공식 API
+#   hf_papers          Hugging Face Daily Papers JSON API
+#   hf_models          Hugging Face Trending Models JSON API
+#   github_trending    GitHub Trending 공개 페이지 (일 1회, robots.txt 존중)
+#   github_releases    GitHub Releases Atom (owner/repo)
+#   rss | atom         공식 블로그 RSS / Atom
+#
+# tier: 1 = 실시간 API, 2 = 공식 블로그/릴리스, 3 = 커뮤니티·미디어
+# weight: 기본 점수(10~30) — scorer.py 가 사용
+# =====================================================================
+
+version: "3.1"
+
+defaults:
+  timeout_s: 8                 # 소스별 강제 타임아웃 (Circuit Breaker)
+  max_items_per_source: 15
+  circuit_failure_threshold: 3 # 3회 연속 실패 시 OPEN(격리)
+  circuit_cooldown_minutes: 180
+  user_agent: "ai-vibe-news-bot/3.1 (personal news aggregator; https://github.com/devsunset/ai-vibe-news)"
+  respect_robots_txt: true
+
+sources:
+  # ---------------- Tier 1: 실시간 API ----------------
+  - id: hackernews_ai
+    name: Hacker News (AI)
+    type: hn_algolia
+    tier: 1
+    weight: 26
+    category: cases
+    lang: en
+    enabled: true
+    params:
+      query: "AI OR LLM OR agent"
+      tags: story
+      numeric_filters: "points>20"
+      hits_per_page: 20
+
+  - id: hackernews_vibecoding
+    name: Hacker News (Vibe Coding)
+    type: hn_algolia
+    tier: 1
+    weight: 27
+    category: tools
+    lang: en
+    enabled: true
+    params:
+      query: "vibe coding OR coding agent OR Claude Code OR Cursor OR Codex"
+      tags: story
+      numeric_filters: "points>10"
+      hits_per_page: 20
+
+  - id: hackernews_mcp
+    name: Hacker News (MCP)
+    type: hn_algolia
+    tier: 1
+    weight: 24
+    category: mcp
+    lang: en
+    enabled: true
+    params:
+      query: "MCP OR Model Context Protocol"
+      tags: story
+      numeric_filters: "points>5"
+      hits_per_page: 20
+
+  - id: hackernews_llm
+    name: Hacker News (LLM)
+    type: hn_algolia
+    tier: 1
+    weight: 23
+    category: models
+    lang: en
+    enabled: true
+    params:
+      query: "LLM OR OpenAI OR Anthropic OR Gemini OR Ollama"
+      tags: story
+      numeric_filters: "points>25"
+      hits_per_page: 20
+
+  - id: huggingface_papers
+    name: Hugging Face Daily Papers
+    type: hf_papers
+    tier: 1
+    weight: 24
+    category: models
+    lang: en
+    enabled: true
+    params:
+      limit: 15
+
+  - id: huggingface_models
+    name: Hugging Face Trending Models
+    type: hf_models
+    tier: 1
+    weight: 22
+    category: models
+    lang: en
+    enabled: true
+    params:
+      limit: 15
+
+  - id: github_trending
+    name: GitHub Trending
+    type: github_trending
+    tier: 1
+    weight: 23
+    category: tools
+    lang: en
+    enabled: true
+    params:
+      since: daily
+      spoken_language: any
+      limit: 15
+
+  - id: gh_openai_codex
+    name: OpenAI Codex Releases
+    type: github_releases
+    tier: 1
+    weight: 26
+    category: tools
+    lang: en
+    enabled: true
+    url: "https://github.com/openai/codex/releases.atom"
+
+  - id: gh_claude_code
+    name: Claude Code Releases
+    type: github_releases
+    tier: 1
+    weight: 26
+    category: tools
+    lang: en
+    enabled: true
+    url: "https://github.com/anthropics/claude-code/releases.atom"
+
+  - id: gh_gemini_cli
+    name: Gemini CLI Releases
+    type: github_releases
+    tier: 1
+    weight: 24
+    category: tools
+    lang: en
+    enabled: true
+    url: "https://github.com/google-gemini/gemini-cli/releases.atom"
+
+  - id: gh_ollama
+    name: Ollama Releases
+    type: github_releases
+    tier: 2
+    weight: 20
+    category: tools
+    lang: en
+    enabled: true
+    url: "https://github.com/ollama/ollama/releases.atom"
+
+  - id: gh_llama_cpp
+    name: llama.cpp Releases
+    type: github_releases
+    tier: 2
+    weight: 19
+    category: tools
+    lang: en
+    enabled: true
+    url: "https://github.com/ggml-org/llama.cpp/releases.atom"
+
+  - id: gh_openhands
+    name: OpenHands Releases
+    type: github_releases
+    tier: 2
+    weight: 19
+    category: tools
+    lang: en
+    enabled: true
+    url: "https://github.com/All-Hands-AI/OpenHands/releases.atom"
+
+  - id: gh_cline
+    name: Cline Releases
+    type: github_releases
+    tier: 2
+    weight: 19
+    category: tools
+    lang: en
+    enabled: true
+    url: "https://github.com/cline/cline/releases.atom"
+
+  # ---------------- Tier 2: 공식 블로그 / 릴리스 ----------------
+  - id: openai_news
+    name: OpenAI News
+    type: rss
+    tier: 2
+    weight: 28
+    category: models
+    lang: en
+    enabled: true
+    url: "https://openai.com/news/rss.xml"
+
+  - id: google_ai_blog
+    name: Google AI Blog
+    type: rss
+    tier: 2
+    weight: 25
+    category: models
+    lang: en
+    enabled: true
+    url: "https://blog.google/technology/ai/rss/"
+
+  - id: deepmind_blog
+    name: Google DeepMind Blog
+    type: rss
+    tier: 2
+    weight: 24
+    category: models
+    lang: en
+    enabled: true
+    url: "https://deepmind.google/blog/rss.xml"
+
+  - id: google_developers_blog
+    name: Google Developers Blog
+    type: atom
+    tier: 2
+    weight: 21
+    category: tools
+    lang: en
+    enabled: true
+    url: "https://developers.googleblog.com/feeds/posts/default"
+
+  - id: cloudflare_blog
+    name: Cloudflare Blog
+    type: rss
+    tier: 2
+    weight: 23
+    category: infra
+    lang: en
+    enabled: true
+    url: "https://blog.cloudflare.com/rss/"
+
+  - id: vercel_blog
+    name: Vercel Blog
+    type: atom
+    tier: 2
+    weight: 21
+    category: infra
+    lang: en
+    enabled: true
+    url: "https://vercel.com/atom"
+
+  - id: supabase_blog
+    name: Supabase Blog
+    type: rss
+    tier: 2
+    weight: 20
+    category: infra
+    lang: en
+    enabled: true
+    url: "https://supabase.com/blog/rss.xml"
+
+  - id: github_blog
+    name: GitHub Blog
+    type: rss
+    tier: 2
+    weight: 21
+    category: tools
+    lang: en
+    enabled: true
+    url: "https://github.blog/feed/"
+
+  - id: hf_blog
+    name: Hugging Face Blog
+    type: rss
+    tier: 2
+    weight: 21
+    category: models
+    lang: en
+    enabled: true
+    url: "https://huggingface.co/blog/feed.xml"
+
+  - id: vscode_blog
+    name: VS Code Blog
+    type: rss
+    tier: 2
+    weight: 19
+    category: tools
+    lang: en
+    enabled: true
+    url: "https://code.visualstudio.com/feed.xml"
+
+  - id: langchain_blog
+    name: LangChain Blog
+    type: rss
+    tier: 2
+    weight: 19
+    category: mcp
+    lang: en
+    enabled: true
+    url: "https://blog.langchain.dev/rss/"
+
+  - id: meta_ai_blog
+    name: Meta AI Blog
+    type: rss
+    tier: 2
+    weight: 22
+    category: models
+    lang: en
+    enabled: true
+    url: "https://ai.meta.com/blog/rss/"
+
+  - id: simon_willison
+    name: Simon Willison's Weblog
+    type: atom
+    tier: 2
+    weight: 20
+    category: cases
+    lang: en
+    enabled: true
+    url: "https://simonwillison.net/atom/everything/"
+
+  - id: latent_space
+    name: Latent Space
+    type: rss
+    tier: 2
+    weight: 18
+    category: cases
+    lang: en
+    enabled: true
+    url: "https://www.latent.space/feed"
+
+  # ---------------- Tier 3: 커뮤니티 / 미디어 ----------------
+  - id: geeknews
+    name: GeekNews
+    type: rss
+    tier: 3
+    weight: 21
+    category: cases
+    lang: ko
+    enabled: true
+    url: "https://news.hada.io/rss/news"
+
+  - id: arxiv_cs_ai
+    name: arXiv cs.AI
+    type: rss
+    tier: 3
+    weight: 16
+    category: models
+    lang: en
+    enabled: true
+    url: "https://export.arxiv.org/rss/cs.AI"
+
+  - id: techcrunch_ai
+    name: TechCrunch AI
+    type: rss
+    tier: 3
+    weight: 17
+    category: cases
+    lang: en
+    enabled: true
+    url: "https://techcrunch.com/category/artificial-intelligence/feed/"
+
+  - id: theverge_ai
+    name: The Verge AI
+    type: rss
+    tier: 3
+    weight: 17
+    category: cases
+    lang: en
+    enabled: true
+    url: "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml"
+
+  - id: arstechnica_ai
+    name: Ars Technica AI
+    type: rss
+    tier: 3
+    weight: 17
+    category: cases
+    lang: en
+    enabled: true
+    url: "https://arstechnica.com/ai/feed/"
+
+  - id: google_news_anthropic
+    name: Google News (Anthropic Claude)
+    type: rss
+    tier: 3
+    weight: 20
+    category: models
+    lang: en
+    enabled: true
+    url: "https://news.google.com/rss/search?q=Anthropic+Claude+when:1d&hl=en-US&gl=US&ceid=US:en"
+
+  # Reddit 공식 .rss 는 데이터센터 IP 에 429/403 을 자주 반환한다.
+  # 필요 시 enabled: true 로 켜되 Circuit Breaker 가 3회 실패 시 자동 격리한다.
+  - id: reddit_localllama
+    name: Reddit r/LocalLLaMA
+    type: rss
+    tier: 3
+    weight: 18
+    category: models
+    lang: en
+    enabled: false
+    url: "https://www.reddit.com/r/LocalLLaMA/.rss"
+
+  - id: reddit_claudeai
+    name: Reddit r/ClaudeAI
+    type: rss
+    tier: 3
+    weight: 18
+    category: tools
+    lang: en
+    enabled: false
+    url: "https://www.reddit.com/r/ClaudeAI/.rss"
+
+  - id: reddit_vibecoding
+    name: Reddit r/vibecoding
+    type: rss
+    tier: 3
+    weight: 18
+    category: cases
+    lang: en
+    enabled: false
+    url: "https://www.reddit.com/r/vibecoding/.rss"

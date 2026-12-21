@@ -1,0 +1,2 @@
+# 이 디렉터리는 ETag/Last-Modified 조건부 요청 캐시(etags.json)를 위한 로컬 상태 폴더입니다.
+# scripts/state/*.json 은 .gitignore 로 제외되며 GitHub Actions cache 로만 보관됩니다.

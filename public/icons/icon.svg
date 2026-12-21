@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="AI Vibe News">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0f172a"/>
+      <stop offset="1" stop-color="#1d4ed8"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="96" fill="url(#bg)"/>
+  <path d="M290 70 L150 300 H245 L220 442 L370 205 H270 Z" fill="#fbbf24" stroke="#fef3c7" stroke-width="10" stroke-linejoin="round"/>
+  <circle cx="392" cy="112" r="26" fill="#38bdf8"/>
+</svg>

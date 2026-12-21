@@ -1,0 +1,44 @@
+// GET /api/search?q=&category=&from=&to=&limit=
+// 하이브리드 검색: D1 FTS5 top15 + Vectorize top15 → RRF 병합 (엣지 CPU 1~2ms)
+
+import { json, jsonError, clampInt, isValidIsoDate } from "./_lib/http.js";
+import { hybridRetrieve, parseDateBound } from "./_lib/retrieval.js";
+
+const CATEGORIES = new Set(["tools", "models", "mcp", "infra", "cases"]);
+
+export async function onRequestGet(context) {
+  const { request, env } = context;
+  const url = new URL(request.url);
+  const q = (url.searchParams.get("q") || "").trim();
+  if (!q) return jsonError(400, "missing_query", "검색어(q)가 필요합니다.");
+  if (q.length > 200) return jsonError(400, "query_too_long", "검색어는 200자 이내여야 합니다.");
+
+  const categoryRaw = (url.searchParams.get("category") || "").trim();
+  const category = CATEGORIES.has(categoryRaw) ? categoryRaw : "";
+  const fromRaw = (url.searchParams.get("from") || "").trim();
+  const toRaw = (url.searchParams.get("to") || "").trim();
+  if ((fromRaw && !isValidIsoDate(fromRaw)) || (toRaw && !isValidIsoDate(toRaw))) {
+    return jsonError(400, "invalid_date", "from/to 는 YYYY-MM-DD 형식이어야 합니다.");
+  }
+  const limit = clampInt(url.searchParams.get("limit"), 1, 30, 20);
+
+  const result = await hybridRetrieve(env, q, {
+    category,
+    fromTs: parseDateBound(fromRaw, false),
+    toTs: parseDateBound(toRaw, true),
+    limit,
+  });
+
+  return json(
+    {
+      query: q,
+      filter: { category: category || null, from: fromRaw || null, to: toRaw || null },
+      mode: result.mode,
+      semantic: result.semantic,
+      counts: result.counts,
+      items: result.items,
+    },
+    200,
+    { "Cache-Control": "public, max-age=30, s-maxage=60" }
+  );
+}

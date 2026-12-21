@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="AI Vibe News">
+  <rect width="512" height="512" fill="#0f172a"/>
+  <circle cx="256" cy="256" r="190" fill="#1d4ed8"/>
+  <path d="M290 106 L176 290 H250 L232 406 L352 222 H272 Z" fill="#fbbf24" stroke="#fef3c7" stroke-width="8" stroke-linejoin="round"/>
+</svg>

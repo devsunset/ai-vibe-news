@@ -1,0 +1,38 @@
+# ---------------------------------------------------------------------
+# ai-vibe-news v3.1 — 코드/데이터 분리: 저장소에는 소스 코드만 커밋한다.
+# 수집 결과(JSON/SQLite/ETag)는 Git 에 들어오지 않는다.
+# ---------------------------------------------------------------------
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# 비밀값 / 로컬 설정 — 절대 커밋 금지
+.env
+.env.*
+!.env.example
+wrangler.toml
+.dev.vars
+*.pem
+
+# 파이프라인 로컬 상태 (ETag 캐시 등 — Actions cache 로만 보관)
+scripts/state/*.json
+!scripts/state/.gitkeep
+
+# 수집/아카이브 산출물 (Cloudflare D1/R2 로만 적재)
+data/
+archive/
+*.db
+*.sqlite
+*.sqlite3
+
+# OS / 에디터
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+node_modules/
+*.log

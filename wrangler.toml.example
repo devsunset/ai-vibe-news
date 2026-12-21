@@ -1,0 +1,51 @@
+# =====================================================================
+# wrangler.toml.example — Cloudflare Pages + Functions 바인딩 예시
+# 사용법: 이 파일을 `wrangler.toml` 로 복사한 뒤 <...> 값을 채운다.
+#         (wrangler.toml 은 .gitignore 에 포함 — ID/키를 Git 에 커밋하지 않는다)
+# =====================================================================
+name = "ai-vibe-news"
+compatibility_date = "2026-01-01"
+pages_build_output_dir = "public"
+
+[vars]
+ENVIRONMENT = "production"
+# 임베딩 공간 — Vectorize 인덱스 차원과 반드시 일치시킨다.
+#   "gemini-768"  → Gemini text-embedding-004 (768d, 기본, Workers AI Neurons 0 소모)
+#   "bge-m3-1024" → Workers AI @cf/baai/bge-m3 (1024d, env.AI 바인딩 사용)
+EMBEDDING_SPACE = "gemini-768"
+VECTOR_DIM = "768"
+# RAG 챗봇 LLM (Gemini 무료 API). GEMINI_API_KEY 는 secret 으로 등록한다.
+GEMINI_MODEL = "gemini-2.5-flash"
+GEMINI_EMBED_MODEL = "text-embedding-004"
+# Turnstile 공개 사이트 키 (비공개 키 TURNSTILE_SECRET 은 secret 으로 등록)
+TURNSTILE_SITE_KEY = "<TURNSTILE_SITE_KEY>"
+
+# --- D1 (기사 + FTS5 + 소스 상태 + 투표 + 레이더) ---
+[[d1_databases]]
+binding = "DB"
+database_name = "ai-vibe-news-db"
+database_id = "<D1_DATABASE_ID>"
+
+# --- KV (일 4회 배치 핫 캐시 전용: today_top5 / home_page1 / tech_radar / latest_meta) ---
+[[kv_namespaces]]
+binding = "KV"
+id = "<KV_NAMESPACE_ID>"
+
+# --- Vectorize (시맨틱 검색 + RAG). dimensions 는 EMBEDDING_SPACE 와 일치 ---
+[[vectorize]]
+binding = "VECTORIZE"
+index_name = "vibe-news-vec"
+
+# --- Workers AI (EMBEDDING_SPACE = "bge-m3-1024" 일 때만 실시간 질의 임베딩에 사용) ---
+[ai]
+binding = "AI"
+
+# =====================================================================
+# Secrets — 대시보드(Workers & Pages > ai-vibe-news > Settings > Variables and Secrets)
+# 또는 `wrangler pages secret put <NAME> --project-name ai-vibe-news` 로 등록:
+#   GEMINI_API_KEY      : Google AI Studio 무료 키 (RAG 챗봇 LLM + 질의 임베딩)
+#   TURNSTILE_SECRET    : Cloudflare Turnstile 비공개 키 (투표 봇 검증)
+#   VOTE_SALT           : 투표자 IP 해시용 임의 문자열 (임의 생성)
+#   VAPID_PUBLIC_KEY    : Web Push VAPID 공개키 (/api/push GET 이 브라우저에 반환)
+#   (선택) VAPID_PRIVATE_KEY 는 Functions 가 아니라 GitHub Actions Secret 에만 둔다.
+# =====================================================================

@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="AI·바이브 코딩 데일리 뉴스 — 무료 티어 AI 코딩 도구, 새 모델, MCP, 무료 호스팅 소식을 한국어 3줄 요약과 실용/과장 지수로 정리한 엣지 뉴스레터.">
+  <meta name="theme-color" content="#0f172a">
+  <title>AI·바이브 코딩 데일리 뉴스</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">본문으로 건너뛰기</a>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="#/feed" aria-label="AI·바이브 코딩 데일리 뉴스 홈">
+        <span class="brand-mark" aria-hidden="true">⚡</span>
+        <span class="brand-text">AI·바이브 코딩 <small>데일리 뉴스</small></span>
+      </a>
+      <nav class="nav" aria-label="주요 메뉴">
+        <a href="#/feed" class="nav-link" data-nav="feed">오늘 브리핑</a>
+        <a href="#/radar" class="nav-link" data-nav="radar">기술 레이더</a>
+        <a href="#/bookmarks" class="nav-link" data-nav="bookmarks">북마크</a>
+        <a href="#/status" class="nav-link" data-nav="status">소스·상태</a>
+      </nav>
+      <div class="header-actions">
+        <form id="search-form" class="search-form" role="search">
+          <label class="sr-only" for="search-input">검색</label>
+          <input id="search-input" type="search" placeholder="검색 (/) 예: 무료 우분투" autocomplete="off" maxlength="200">
+          <button type="submit" class="icon-btn" aria-label="검색">🔍</button>
+        </form>
+        <button id="theme-toggle" class="icon-btn" type="button" aria-label="다크/라이트 테마 전환" title="테마 전환">🌙</button>
+        <button id="push-toggle" class="icon-btn" type="button" aria-label="Web Push 알림 구독" title="Web Push 알림">🔔</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" class="main">
+    <!-- 오늘 브리핑 -->
+    <section id="view-feed" class="view" data-view="feed">
+      <section class="panel top5-section" aria-labelledby="top5-title">
+        <div class="section-head">
+          <h2 id="top5-title">오늘의 Top 5</h2>
+          <div class="section-head-actions">
+            <span id="generated-at" class="muted"></span>
+            <button id="top5-listen" class="btn small" type="button">🎧 3분 브리핑 듣기</button>
+          </div>
+        </div>
+        <div id="top5" class="top5-grid" aria-live="polite"></div>
+      </section>
+
+      <section class="controls" aria-label="피드 필터">
+        <div id="category-chips" class="chips" role="tablist" aria-label="카테고리"></div>
+        <div class="controls-right">
+          <label class="sr-only" for="sort-select">정렬</label>
+          <select id="sort-select" aria-label="정렬">
+            <option value="score">중요도순</option>
+            <option value="latest">최신순</option>
+            <option value="trending">인기 급상승</option>
+          </select>
+        </div>
+      </section>
+
+      <section class="stack-controls" aria-label="내 스택 맞춤">
+        <span class="muted">내 스택 기준 가중치:</span>
+        <div id="stack-chips" class="chips small"></div>
+      </section>
+
+      <div id="feed" class="feed" aria-live="polite"></div>
+      <div class="load-more-wrap">
+        <button id="load-more" class="btn hidden" type="button">더 보기</button>
+      </div>
+    </section>
+
+    <!-- 주간 기술 레이더 -->
+    <section id="view-radar" class="view hidden" data-view="radar">
+      <div class="section-head">
+        <h2 id="radar-title">주간 기술 레이더</h2>
+        <span id="radar-week" class="muted"></span>
+      </div>
+      <div class="radar-layout">
+        <div class="panel radar-canvas-wrap">
+          <canvas id="radar-canvas" width="520" height="520" aria-label="기술 레이더 차트"></canvas>
+          <p class="muted small-text">링: 바깥 = 도입 추천(adopt) · 가운데 = 테스트 추천(trial) · 안쪽 = 관망(assess). 색: 초록=신규/상승, 회색=유지, 빨강=하락</p>
+        </div>
+        <div class="panel">
+          <h3>이번 주 도구</h3>
+          <ul id="radar-list" class="radar-list"></ul>
+        </div>
+      </div>
+      <div class="panel">
+        <h3>주간 다이제스트</h3>
+        <pre id="radar-digest" class="digest-pre"></pre>
+      </div>
+    </section>
+
+    <!-- 북마크 -->
+    <section id="view-bookmarks" class="view hidden" data-view="bookmarks">
+      <div class="section-head">
+        <h2>북마크 &amp; 내 메모</h2>
+        <div class="section-head-actions">
+          <button id="bookmarks-export" class="btn small" type="button">JSON 내보내기</button>
+          <label class="btn small" for="bookmarks-import">JSON 가져오기</label>
+          <input id="bookmarks-import" type="file" accept="application/json,.json" class="sr-only">
+        </div>
+      </div>
+      <p class="muted">로그인 없이 이 기기의 localStorage 에 저장됩니다. 기기 이동은 JSON 내보내기/가져오기를 사용하세요.</p>
+      <div id="bookmarks-list" class="feed"></div>
+    </section>
+
+    <!-- 검색 결과 -->
+    <section id="view-search" class="view hidden" data-view="search">
+      <div class="section-head">
+        <h2 id="search-title">검색 결과</h2>
+        <span id="search-meta" class="muted"></span>
+      </div>
+      <div id="search-results" class="feed" aria-live="polite"></div>
+    </section>
+
+    <!-- 소스 & 상태 -->
+    <section id="view-status" class="view hidden" data-view="status">
+      <div class="section-head">
+        <h2>소스 &amp; 시스템 상태</h2>
+        <button id="status-refresh" class="btn small" type="button">새로고침</button>
+      </div>
+      <div id="status-summary" class="status-summary"></div>
+      <div class="panel">
+        <h3>소스별 Circuit Breaker 상태</h3>
+        <div class="table-wrap">
+          <table class="sources-table">
+            <thead>
+              <tr><th>소스</th><th>회로</th><th>연속 실패</th><th>마지막 성공</th><th>HTTP</th><th>마지막 오류</th></tr>
+            </thead>
+            <tbody id="sources-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 오디오 브리핑 플레이어 -->
+  <div id="audio-bar" class="audio-bar hidden" role="region" aria-label="오디오 브리핑 플레이어">
+    <span class="audio-icon" aria-hidden="true">🎧</span>
+    <div class="audio-info">
+      <strong id="audio-title">3분 오디오 브리핑</strong>
+      <span id="audio-status" class="muted small-text">대기 중</span>
+    </div>
+    <div class="audio-controls">
+      <button id="audio-play" class="btn small" type="button">▶ 재생</button>
+      <button id="audio-stop" class="btn small" type="button">■ 정지</button>
+    </div>
+  </div>
+
+  <!-- RAG 챗봇 -->
+  <button id="chat-toggle" class="chat-toggle" type="button" aria-label="AI 브리핑 챗 열기">💬 AI 챗</button>
+  <section id="chat-panel" class="chat-panel hidden" aria-label="AI 브리핑 챗" role="dialog" aria-modal="false">
+    <header class="chat-header">
+      <strong>AI 브리핑 챗</strong>
+      <button id="chat-close" class="icon-btn" type="button" aria-label="챗 닫기">✕</button>
+    </header>
+    <div id="chat-messages" class="chat-messages" aria-live="polite">
+      <p class="chat-hint">예: “이번 주 나온 우분투용 무료 AI 코딩 도구만 비교해 줘”</p>
+    </div>
+    <form id="chat-form" class="chat-form">
+      <label class="sr-only" for="chat-input">질문</label>
+      <input id="chat-input" type="text" maxlength="500" placeholder="기사 기반으로 질문하기" autocomplete="off">
+      <button type="submit" class="btn small">보내기</button>
+    </form>
+  </section>
+
+  <div id="turnstile-container" class="turnstile-container hidden" aria-hidden="true"></div>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <noscript><p class="noscript">이 사이트는 JavaScript 가 필요합니다.</p></noscript>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

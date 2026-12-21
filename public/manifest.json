@@ -1,0 +1,28 @@
+{
+  "name": "AI·바이브 코딩 데일리 뉴스",
+  "short_name": "AI Vibe News",
+  "description": "무료 티어 AI 코딩 도구·새 모델·MCP·무료 호스팅 소식을 한국어 3줄 요약으로 매일 브리핑",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "/#/feed",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0b1120",
+  "theme_color": "#0f172a",
+  "categories": ["news", "developer", "productivity"],
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}
