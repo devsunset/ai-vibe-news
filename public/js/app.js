@@ -928,6 +928,12 @@ async function loadStatus() {
     const data = await getHealth();
     state.turnstileSiteKey = data.turnstile_site_key || "";
     if (summaryEl) {
+      const lastRun = data.last_run && data.last_run.finished_at ? data.last_run : null;
+      const lastRunChildren = [
+        el("span", { class: "muted small-text", text: "마지막 배치" }),
+        el("strong", { class: "stat-val", text: lastRun ? statusLabel(RUN_STATUS_LABELS, lastRun.status) : "-" }),
+      ];
+      if (lastRun) lastRunChildren.push(el("span", { class: "stat-sub", text: formatDateTime(lastRun.finished_at) }));
       summaryEl.replaceChildren(
         el("div", { class: "stat " + (data.status === "ok" ? "ok" : data.status === "down" ? "down" : "degraded") }, [
           el("span", { class: "muted small-text", text: "전체 상태" }),
@@ -941,14 +947,7 @@ async function loadStatus() {
           el("span", { class: "muted small-text", text: "최근 24시간 신규" }),
           el("strong", { text: String(data.totals && data.totals.articles_last_24h !== undefined ? data.totals.articles_last_24h : 0) }),
         ]),
-        el("div", { class: "stat" + (data.circuit_open_count ? " degraded" : "") }, [
-          el("span", { class: "muted small-text", text: "격리 소스" }),
-          el("strong", { text: String(data.circuit_open_count || 0) }),
-        ]),
-        el("div", { class: "stat" }, [
-          el("span", { class: "muted small-text", text: "마지막 배치" }),
-          el("strong", { class: "small-text", text: data.last_run && data.last_run.finished_at ? statusLabel(RUN_STATUS_LABELS, data.last_run.status) + " · " + formatDateTime(data.last_run.finished_at) : "-" }),
-        ])
+        el("div", { class: "stat" }, lastRunChildren)
       );
     }
     if (bodyEl) {
@@ -961,7 +960,7 @@ async function loadStatus() {
             el("td", { text: s.source_name || s.source_id || "" }),
             el("td", { class: "state-" + (s.circuit_state || "CLOSED"), text: statusLabel(CIRCUIT_STATE_LABELS, s.circuit_state || "CLOSED") }),
             el("td", { text: String(s.consecutive_failures || 0) }),
-            el("td", { text: s.last_success_at ? formatDateTime(s.last_success_at) : "-" }),
+            el("td", { class: "last-success", text: s.last_success_at ? formatDateTime(s.last_success_at) : "-" }),
             el("td", { text: s.last_http_status !== null && s.last_http_status !== undefined ? String(s.last_http_status) : "-" }),
             el("td", { text: s.last_error || "" }),
           ])

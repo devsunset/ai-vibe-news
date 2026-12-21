@@ -420,6 +420,8 @@ html[data-theme="dark"] .tag-btn:hover { color: var(--ink); background: rgba(255
 .stat.ok strong { color: var(--good); }
 .stat.degraded strong { color: var(--warn); }
 .stat.down strong { color: var(--bad); }
+.stat .stat-val { white-space: nowrap; }
+.stat .stat-sub { display: block; font-size: 0.78rem; color: var(--muted); white-space: nowrap; margin-top: 4px; font-variant-numeric: tabular-nums; }
 .table-wrap { overflow-x: auto; }
 .sources-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
 .sources-table th, .sources-table td { text-align: left; padding: 8px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
@@ -427,6 +429,7 @@ html[data-theme="dark"] .tag-btn:hover { color: var(--ink); background: rgba(255
 .state-CLOSED { color: var(--good); font-weight: 700; white-space: nowrap; }
 .state-OPEN { color: var(--bad); font-weight: 700; white-space: nowrap; }
 .state-HALF_OPEN { color: var(--warn); font-weight: 700; white-space: nowrap; }
+.sources-table td.last-success { white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 /* ---------- 토스트 / Turnstile / 메모 ---------- */
 .toast {
