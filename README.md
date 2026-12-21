@@ -205,7 +205,7 @@ npx wrangler pages secret put VAPID_PUBLIC_KEY --project-name ai-vibe-news
 
 | 메서드 | 경로 | 설명 |
 | --- | --- | --- |
-| GET | `/api/news?category=&sort=score\|latest\|trending&cursor=&limit=&tag=&source=&tier=` | 피드(필터 없는 첫 페이지는 KV 핫캐시) |
+| GET | `/api/news?category=&sort=latest\|score\|trending&cursor=&limit=&tag=&source=&tier=` | 피드(기본 정렬 `latest`, 필터 없는 첫 페이지는 KV 핫캐시) |
 | GET | `/api/search?q=&category=&from=&to=&limit=` | FTS5 + Vectorize 하이브리드 RRF 검색 |
 | POST | `/api/chat` | `{question, history?}` → SSE(`event: sources` → Gemini 패스스루 → `event: done`) |
 | POST | `/api/vote` | `{article_id, turnstile_token}` — Turnstile 필수, IP 해시 원장 중복 방지 |

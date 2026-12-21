@@ -507,7 +507,8 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
         # -------- 11) KV 핫 캐시 (일 4회 배치 × 4키 = 16쓰기/일) --------
         top5 = await publisher.fetch_top5()
         # 첫 화면에서 30개 이상을 바로 읽을 수 있도록 핫 캐시에 60건을 담는다(API limit 최대 100).
-        home_page1 = await publisher.fetch_cards("score", 60)
+        # 기본 정렬이 최신순(latest)이므로 home_page1 도 published_at DESC 최신순으로 저장한다(today_top5 는 score DESC 유지).
+        home_page1 = await publisher.fetch_cards("latest", 60)
         dates_index = await publisher.fetch_date_counts()
         count_rows = await d1.query("SELECT COUNT(*) AS c FROM articles")
         total_articles = int(count_rows[0]["c"]) if count_rows else 0

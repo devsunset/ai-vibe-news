@@ -162,11 +162,11 @@
 | 파라미터 | 설명 |
 | --- | --- |
 | `category` | `tools` \| `models` \| `mcp` \| `infra` \| `cases` |
-| `sort` | `score`(중요도) \| `latest`(최신) \| `trending`(votes→score) |
+| `sort` | `latest`(최신, 기본값) \| `score`(중요도) \| `trending`(votes→score) |
 | `cursor` / `limit` | keyset 커서(URL 인코딩 JSON) / 1~50 (기본 20) |
 | `tag`, `source`, `tier` | 태그·소스 id·소스 티어 필터 |
 
-- 필터 없는 첫 페이지(`sort=score|latest`)는 KV `home_page1`(30건) + `today_top5` 로 응답(`cached:true`).
+- 필터 없는 첫 페이지의 `sort=latest`(기본값)는 KV `home_page1`(60건, `published_at DESC`) + `today_top5` 로 응답(`cached:true`). `sort=score`·`trending` 은 D1 에서 조회한다.
 - 커서 필드: score → `{s,p,i}`, latest → `{p,i}`, trending → `{v,s,p,i}`.
 - 응답: `{items:[card...], next_cursor, cached, top5?, generated_at?}`.
 

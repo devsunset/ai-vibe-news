@@ -448,7 +448,7 @@ class Publisher:
         for art_id in ids:
             await self.d1.execute("UPDATE articles SET embedding_status = ? WHERE id = ?", [status, art_id])
 
-    async def fetch_cards(self, sort: str = "score", limit: int = 30) -> list[dict[str, Any]]:
+    async def fetch_cards(self, sort: str = "latest", limit: int = 30) -> list[dict[str, Any]]:
         order = "published_at DESC, id DESC" if sort == "latest" else "score DESC, published_at DESC"
         rows = await self.d1.query(
             f"SELECT * FROM articles WHERE summary_status != 'pending' ORDER BY {order} LIMIT ?", [limit]

@@ -1,5 +1,6 @@
-// GET /api/news?date=YYYY-MM-DD&category=&sort=score|latest|trending&cursor=&limit=40&tag=&source=&tier=
+// GET /api/news?date=YYYY-MM-DD&category=&sort=latest|score|trending&cursor=&limit=40&tag=&source=&tier=
 // 커서 기반 무한 스크롤 피드. date 는 KST(Asia/Seoul) 기준 하루 범위 필터다.
+// sort 미지정 시 기본값은 latest(published_at DESC).
 //  * 필터 없는 첫 페이지는 KV 핫 캐시(home_page1 / today_top5)에서 1ms 로 응답한다.
 //  * 그 외에는 D1 Prepared Statement + keyset 커서(score, published_at, id) 사용.
 //  * GET /api/news?dates=1 은 /api/dates 와 같은 날짜·카테고리별 건수 인덱스를 돌려준다.
@@ -50,8 +51,8 @@ export async function onRequestGet(context) {
     return json(data, 200, { "Cache-Control": "public, max-age=60, s-maxage=300" });
   }
 
-  const sortRaw = url.searchParams.get("sort") || "score";
-  const sort = SORT_SQL[sortRaw] ? sortRaw : "score";
+  const sortRaw = url.searchParams.get("sort") || "latest";
+  const sort = SORT_SQL[sortRaw] ? sortRaw : "latest";
   const categoryRaw = (url.searchParams.get("category") || "").trim();
   const category = CATEGORIES.has(categoryRaw) ? categoryRaw : "";
   const dateRaw = (url.searchParams.get("date") || "").trim();
@@ -70,7 +71,8 @@ export async function onRequestGet(context) {
   const isDefaultView = !cursor && !category && !date && !tag && !source && !tier;
 
   // ---- KV 핫 캐시 (배치가 하루 4회 갱신한 키만 읽는다) ----
-  if (isDefaultView && env.KV && (sort === "score" || sort === "latest")) {
+  // home_page1 은 published_at DESC(최신순) 정렬로 저장되므로 latest 요청에만 사용한다.
+  if (isDefaultView && env.KV && sort === "latest") {
     try {
       const cached = await Promise.all([
         env.KV.get("home_page1", { type: "json" }),
@@ -79,10 +81,8 @@ export async function onRequestGet(context) {
       const page = cached[0];
       const top = cached[1];
       if (page && Array.isArray(page.items) && page.items.length >= limit) {
-        let items = page.items;
-        if (sort === "latest") {
-          items = items.slice().sort((a, b) => String(b.published_at).localeCompare(String(a.published_at)));
-        }
+        // KV 에 저장된 순서를 신뢰하되, 혹시 섞여 있어도 최신순이 되도록 한 번 정렬한다.
+        const items = page.items.slice().sort((a, b) => String(b.published_at).localeCompare(String(a.published_at)));
         const sliced = items.slice(0, limit);
         const nextCursor = sliced.length ? cursorFromCard(sliced[sliced.length - 1], sort) : null;
         const payload = {

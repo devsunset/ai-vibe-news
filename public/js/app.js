@@ -55,7 +55,7 @@ const state = {
     date: initialToday,
     dateMode: "today",
     category: "",
-    sort: "score",
+    sort: "latest",
     cursor: null,
     items: [],
     loading: false,
