@@ -27,13 +27,25 @@ except ImportError:  # pragma: no cover
 CF_API = "https://api.cloudflare.com/client/v4"
 
 KV_HOT_KEYS = ("today_top5", "home_page1", "tech_radar", "latest_meta", "dates_index")
-CATEGORY_KEYS = ("tools", "models", "infra", "cases")
-CATEGORY_ALIASES = {"mcp": "tools"}  # 4개 카테고리 통합: mcp → tools
+# 8종 카테고리 (표시 순서 = UI 탭 순서)
+CATEGORY_KEYS = ("llm", "opensource", "coding", "agent", "infra", "local", "security", "cases")
+# 과거 4~5종 카테고리(models/tools/mcp 등)와 별칭 → 8종 매핑
+CATEGORY_ALIASES = {
+    "models": "llm", "model": "llm",
+    "tools": "coding", "tool": "coding", "ide": "coding", "devtools": "coding",
+    "mcp": "agent", "agents": "agent", "agentic": "agent",
+    "papers": "opensource", "paper": "opensource", "oss": "opensource",
+    "open-source": "opensource", "open_source": "opensource",
+    "hosting": "infra", "infrastructure": "infra",
+    "local-ai": "local", "local_ai": "local", "localai": "local", "hardware": "local",
+    "regulation": "security",
+    "use-cases": "cases", "usecases": "cases", "use_cases": "cases", "case": "cases",
+}
 KV_TTL_SECONDS = 60 * 60 * 36  # 36시간 (배치가 6시간마다 갱신)
 
 
 def normalize_category(value: Any, default: str = "cases") -> str:
-    """mcp 등 과거 카테고리를 4개 카테고리(tools/models/infra/cases)로 정규화한다."""
+    """과거 models/tools/mcp 등을 포함한 임의의 카테고리를 8종 카테고리로 정규화한다."""
     v = str(value or "").strip().lower()
     v = CATEGORY_ALIASES.get(v, v)
     return v if v in CATEGORY_KEYS else default

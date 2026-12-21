@@ -31,14 +31,25 @@ except ImportError:  # pragma: no cover
     HAS_PYDANTIC = False
     BaseModel = object  # type: ignore
 
-CATEGORIES = ("tools", "models", "infra", "cases")
-CATEGORY_ALIASES = {"mcp": "tools"}  # 4개 카테고리 통합: mcp → tools
+CATEGORIES = ("llm", "opensource", "coding", "agent", "infra", "local", "security", "cases")
+# 8종 카테고리 통합 매핑: 과거 4~5종(models/tools/mcp 등)이나 별칭이 들어와도 안전하게 정규화한다.
+CATEGORY_ALIASES = {
+    "models": "llm", "model": "llm",
+    "tools": "coding", "tool": "coding", "ide": "coding", "devtools": "coding",
+    "mcp": "agent", "agents": "agent", "agentic": "agent",
+    "papers": "opensource", "paper": "opensource", "oss": "opensource",
+    "open-source": "opensource", "open_source": "opensource",
+    "hosting": "infra", "infrastructure": "infra",
+    "local-ai": "local", "local_ai": "local", "localai": "local", "hardware": "local",
+    "regulation": "security",
+    "use-cases": "cases", "usecases": "cases", "use_cases": "cases", "case": "cases",
+}
 DIFFICULTIES = ("입문", "실전", "심화")
 PRICING_TIERS = ("free", "freemium", "paid")
 
 
 def normalize_category(value: Any, default: str = "cases") -> str:
-    """LLM/소스가 mcp 를 반환해도 tools 로 정규화한다(4개 카테고리 통합)."""
+    """과거 models/tools/mcp 등을 포함한 임의의 카테고리를 8종 카테고리로 정규화한다."""
     v = str(value or "").strip().lower()
     v = CATEGORY_ALIASES.get(v, v)
     return v if v in CATEGORIES else default
@@ -65,7 +76,9 @@ SYSTEM_PROMPT = """\
   summary_3lines: [string, string, string] 정확히 3줄
   why_it_matters: string (실무/바이브 코딩 관점 의미, 2문장 이내)
   action_tip: string (오늘 바로 해볼 구체적 행동 1가지)
-  category: "tools" | "models" | "infra" | "cases" (MCP·프롬프트·스킬 관련 기사는 tools 로 분류)
+  category: "llm" | "opensource" | "coding" | "agent" | "infra" | "local" | "security" | "cases"
+    (llm=LLM·신규모델, opensource=오픈소스·논문, coding=코딩도구·IDE, agent=에이전트·MCP,
+     infra=인프라·호스팅, local=로컬AI·하드웨어, security=보안·규제, cases=활용·사례)
   difficulty: "입문" | "실전" | "심화"
   tags: string[] (1~5개, '#' 없이)
   utility_score: integer 1~10 (실무 적용 가치)

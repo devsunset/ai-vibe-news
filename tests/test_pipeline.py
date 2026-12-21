@@ -260,7 +260,12 @@ class PublisherSqlTest(unittest.TestCase):
             date_counts = await pub.fetch_date_counts()
             self.assertEqual(date_counts[0]["date"], "2026-12-20")
             self.assertEqual(date_counts[0]["total"], 1)
-            self.assertEqual(date_counts[0]["categories"]["tools"], 1)
+            # 과거 'tools' 힌트는 8종 중 'coding' 으로 정규화되어 적재된다
+            self.assertEqual(card["category"], "coding")
+            self.assertEqual(sorted(date_counts[0]["categories"].keys()),
+                             sorted(["llm", "opensource", "coding", "agent", "infra", "local", "security", "cases"]))
+            self.assertEqual(date_counts[0]["categories"]["coding"], 1)
+            self.assertEqual(sum(date_counts[0]["categories"].values()), 1)
             # cold tier 대상 없음
             cold = await run_cold_tier(d1, None, None, days=90, dry_run=True)
             self.assertEqual(cold["fetched"], 0)
@@ -269,21 +274,34 @@ class PublisherSqlTest(unittest.TestCase):
 
 
 class MiscTest(unittest.TestCase):
-    def test_category_normalization_mcp_to_tools(self):
-        from pipeline.publisher import normalize_category as pub_normalize
-        from pipeline.summarizer import normalize_category as sum_normalize
-        self.assertEqual(pub_normalize("mcp"), "tools")
-        self.assertEqual(pub_normalize("unknown"), "cases")
-        self.assertEqual(sum_normalize("mcp"), "tools")
-        self.assertEqual(sum_normalize("unknown"), "cases")
+    def test_category_normalization_legacy_to_8(self):
+        from pipeline.publisher import CATEGORY_KEYS as pub_keys, normalize_category as pub_normalize
+        from pipeline.summarizer import CATEGORIES as sum_keys, normalize_category as sum_normalize
+        expected_keys = ["llm", "opensource", "coding", "agent", "infra", "local", "security", "cases"]
+        self.assertEqual(list(pub_keys), expected_keys)
+        self.assertEqual(list(sum_keys), expected_keys)
+        # 과거 4~5종(models / tools / mcp) 및 별칭 → 8종 매핑
+        cases = (
+            ("models", "llm"), ("tools", "coding"), ("mcp", "agent"),
+            ("papers", "opensource"), ("opensource", "opensource"), ("coding", "coding"),
+            ("agent", "agent"), ("infra", "infra"), ("local", "local"),
+            ("security", "security"), ("cases", "cases"), ("unknown", "cases"),
+        )
+        for legacy, expected in cases:
+            self.assertEqual(pub_normalize(legacy), expected, legacy)
+            self.assertEqual(sum_normalize(legacy), expected, legacy)
         payload = {
             "title_ko": "t", "summary_3lines": ["a", "b", "c"], "category": "mcp",
             "difficulty": "실전", "tags": [], "utility_score": 5, "hype_score": 4,
             "pricing_tier": "free", "is_breaking": False, "snippets": {},
         }
-        self.assertEqual(validate_summary(payload)["category"], "tools")
+        self.assertEqual(validate_summary(payload)["category"], "agent")
+        self.assertEqual(validate_summary({**payload, "category": "models"})["category"], "llm")
+        self.assertEqual(validate_summary({**payload, "category": "tools"})["category"], "coding")
         fb = fallback_summary(ArticleInput(0, "s", "t", "https://example.com/a", "2026-12-20T00:00:00Z", "c", "mcp"))
-        self.assertEqual(fb["category"], "tools")
+        self.assertEqual(fb["category"], "agent")
+        fb2 = fallback_summary(ArticleInput(0, "s", "t", "https://example.com/a", "2026-12-20T00:00:00Z", "c", "models"))
+        self.assertEqual(fb2["category"], "llm")
 
     def test_embedding_space_contract(self):
         self.assertEqual(resolve_space("gemini-768").dim, 768)

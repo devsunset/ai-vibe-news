@@ -8,14 +8,14 @@
 
 import { json, jsonError, clampInt, escapeLike } from "./_lib/http.js";
 import { rowToCard } from "./_lib/serialize.js";
-import { listArticleDates, dateRangeUtc, isValidDateString } from "./_lib/dates.js";
+import { listArticleDates, dateRangeUtc, isValidDateString, normalizeCategoryKey } from "./_lib/dates.js";
 
 const SORT_SQL = {
   score: "score DESC, published_at DESC, id DESC",
   latest: "published_at DESC, id DESC",
   trending: "votes DESC, score DESC, published_at DESC, id DESC",
 };
-const CATEGORIES = new Set(["tools", "models", "infra", "cases"]);
+const CATEGORIES = new Set(["llm", "opensource", "coding", "agent", "infra", "local", "security", "cases"]);
 // KV home_page1 캐시에 담아 두는 최대 기사 수 (이보다 큰 limit 요청은 D1 로 직접 간다)
 const KV_PAGE_SIZE = 60;
 
@@ -54,8 +54,8 @@ export async function onRequestGet(context) {
   const sortRaw = url.searchParams.get("sort") || "latest";
   const sort = SORT_SQL[sortRaw] ? sortRaw : "latest";
   const categoryRaw = (url.searchParams.get("category") || "").trim();
-  // 과거 mcp 카테고리 링크/요청은 tools(tools 에 통합됨)로 정규화한다.
-  const categoryNorm = categoryRaw === "mcp" ? "tools" : categoryRaw;
+  // 과거 models / tools / mcp 카테고리 링크·요청도 8종(llm / coding / agent …)으로 정규화한다.
+  const categoryNorm = normalizeCategoryKey(categoryRaw);
   const category = CATEGORIES.has(categoryNorm) ? categoryNorm : "";
   const dateRaw = (url.searchParams.get("date") || "").trim();
   let date = "";

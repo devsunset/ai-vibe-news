@@ -12,10 +12,11 @@ import {
   formatRelativeTime,
   formatDateTime,
   CATEGORY_LABELS,
+  normalizeCategoryKey,
   PRICING_LABELS,
   RING_LABELS,
   DELTA_LABELS,
-} from "./api.js?v=3.3.5";
+} from "./api.js?v=1.0.0";
 import {
   getBookmarks,
   isBookmarked,
@@ -25,9 +26,9 @@ import {
   exportBookmarksJson,
   importBookmarksJson,
   onBookmarksChanged,
-} from "./bookmarks.js?v=3.3.5";
-import { initChat } from "./chat.js?v=3.3.5";
-import { initPushButton } from "./push.js?v=3.3.5";
+} from "./bookmarks.js?v=1.0.0";
+import { initChat } from "./chat.js?v=1.0.0";
+import { initPushButton } from "./push.js?v=1.0.0";
 
 const THEME_KEY = "aivn_theme";
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
@@ -169,8 +170,9 @@ function dateEntry(dateStr) {
 const ALL_DATES_VALUE = "all";
 
 function categoryLabel(key) {
-  if (key === "mcp") return CATEGORY_LABELS.tools;
-  return CATEGORY_LABELS[key] || key || "";
+  const normalized = normalizeCategoryKey(key, "");
+  if (normalized) return CATEGORY_LABELS[normalized];
+  return key || "";
 }
 
 function normalizeCategoryCounts(raw) {
@@ -178,12 +180,14 @@ function normalizeCategoryCounts(raw) {
   const keys = Object.keys(CATEGORY_LABELS);
   for (let i = 0; i < keys.length; i++) categories[keys[i]] = 0;
   const src = raw || {};
-  for (let i = 0; i < keys.length; i++) {
-    const key = keys[i];
-    categories[key] += Number(src[key]) || 0;
+  // 과거 캐시(dates_index)의 models/tools/mcp 등 옛 카테고리 건수도
+  // 별칭 표를 거쳐 8종 버킷(llm/coding/agent …)으로 합산한다.
+  const srcKeys = Object.keys(src);
+  for (let i = 0; i < srcKeys.length; i++) {
+    const key = normalizeCategoryKey(srcKeys[i], "");
+    if (!key || !Object.prototype.hasOwnProperty.call(categories, key)) continue;
+    categories[key] += Number(src[srcKeys[i]]) || 0;
   }
-  // 과거 캐시(dates_index)에 남아 있을 수 있는 mcp 건수를 tools 로 합산한다.
-  categories.tools += Number(src.mcp) || 0;
   return categories;
 }
 
@@ -246,6 +250,17 @@ function renderDateSelect() {
   }
 }
 
+// 탭이 가로로 넘칠 때만 오른쪽 끝 페이드 힌트를 보여준다(끝까지 스크롤하면 사라짐).
+function updateCategoryTabFade() {
+  const wrap = $("category-tabs-wrap");
+  const container = $("category-tabs");
+  if (!wrap || !container) return;
+  const scrollable = container.scrollWidth - container.clientWidth > 2;
+  const atEnd = container.scrollLeft + container.clientWidth >= container.scrollWidth - 2;
+  wrap.classList.toggle("is-scrollable", scrollable);
+  wrap.classList.toggle("at-end", !scrollable || atEnd);
+}
+
 function renderCategoryTabs() {
   const container = $("category-tabs");
   if (!container) return;
@@ -255,28 +270,37 @@ function renderCategoryTabs() {
     options.push({ key: keys[i], label: CATEGORY_LABELS[keys[i]] });
   }
   container.replaceChildren();
+  let activeButton = null;
   for (let i = 0; i < options.length; i++) {
     const opt = options[i];
     const active = state.feed.category === opt.key;
-    container.appendChild(
-      el(
-        "button",
-        {
-          class: "cat-tab" + (active ? " active" : ""),
-          type: "button",
-          role: "tab",
-          "aria-selected": active ? "true" : "false",
-          dataset: { category: opt.key || "all" },
-          onClick: () => {
-            state.feed.category = opt.key;
-            renderCategoryTabs();
-            if (state.view === "feed") loadFeed(true);
-          },
+    const button = el(
+      "button",
+      {
+        class: "cat-tab" + (active ? " active" : ""),
+        type: "button",
+        role: "tab",
+        "aria-selected": active ? "true" : "false",
+        dataset: { category: opt.key || "all" },
+        onClick: () => {
+          state.feed.category = opt.key;
+          renderCategoryTabs();
+          if (state.view === "feed") loadFeed(true);
         },
-        [opt.label]
-      )
+      },
+      [opt.label]
     );
+    if (active) activeButton = button;
+    container.appendChild(button);
   }
+  // 선택된 탭이 화면 밖이면 가로 스크롤만 최소한으로 움직여 보이게 한다(세로 스크롤 유발 금지).
+  if (activeButton) {
+    const left = activeButton.offsetLeft;
+    const right = left + activeButton.offsetWidth;
+    if (left < container.scrollLeft) container.scrollLeft = Math.max(0, left - 8);
+    else if (right > container.scrollLeft + container.clientWidth) container.scrollLeft = right - container.clientWidth + 8;
+  }
+  updateCategoryTabFade();
 }
 
 function selectDate(dateStr, mode) {
@@ -468,11 +492,11 @@ function createCard(card, options) {
 
   // 원문 링크 · 북마크 (항상 노출)
   const originLink = href
-    ? el("a", { class: "article-origin", href, target: "_blank", rel: "noopener noreferrer", text: "원문 보기 ↗" })
+    ? el("a", { class: "card-btn article-origin", href, target: "_blank", rel: "noopener noreferrer", text: "원문 보기 ↗" })
     : null;
 
   const bookmarkBtn = el("button", {
-    class: "article-action" + (isBookmarked(card.id) ? " is-active" : ""),
+    class: "card-btn article-bookmark" + (isBookmarked(card.id) ? " is-active" : ""),
     type: "button",
     text: isBookmarked(card.id) ? "저장됨" : "북마크",
     "aria-pressed": isBookmarked(card.id) ? "true" : "false",
@@ -560,7 +584,9 @@ function createCard(card, options) {
     el("div", { class: "article-detail" }, detailParts),
   ]);
 
-  const foot = el("div", { class: "article-foot" }, [originLink, bookmarkBtn, moreBox]);
+  // 카드 하단 액션: 좌측 그룹(원문 보기 · 북마크) + 우측(더 보기) — 같은 32px 기준선으로 정렬
+  const actionsLeft = el("div", { class: "card-actions-left" }, [originLink, bookmarkBtn]);
+  const foot = el("div", { class: "card-actions" }, [actionsLeft, moreBox]);
   const children = [meta, title, summaryList, foot];
   return el("article", { class: "article-item" }, children);
 }
@@ -1059,6 +1085,15 @@ function initEvents() {
       location.hash = "#/search?q=" + encodeURIComponent(q);
     });
   }
+
+  const tabContainer = $("category-tabs");
+  if (tabContainer) {
+    tabContainer.addEventListener("scroll", updateCategoryTabFade, { passive: true });
+    if (typeof ResizeObserver === "function") {
+      new ResizeObserver(updateCategoryTabFade).observe(tabContainer);
+    }
+  }
+  window.addEventListener("resize", updateCategoryTabFade);
 
   const sortSelect = $("sort-select");
   if (sortSelect) {

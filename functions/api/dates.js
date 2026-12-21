@@ -1,5 +1,5 @@
 // GET /api/dates — 날짜별(KST) · 카테고리별 기사 건수 아카이브 인덱스.
-// 응답: { timezone, today, dates: [{ date, total, categories: {tools, models, infra, cases} }] }
+// 응답: { timezone, today, dates: [{ date, total, categories: {llm, opensource, coding, agent, infra, local, security, cases} }] }
 
 import { json, jsonError } from "./_lib/http.js";
 import { listArticleDates } from "./_lib/dates.js";

@@ -3,8 +3,9 @@
 
 import { json, jsonError, clampInt, isValidIsoDate } from "./_lib/http.js";
 import { hybridRetrieve, parseDateBound } from "./_lib/retrieval.js";
+import { normalizeCategoryKey } from "./_lib/dates.js";
 
-const CATEGORIES = new Set(["tools", "models", "infra", "cases"]);
+const CATEGORIES = new Set(["llm", "opensource", "coding", "agent", "infra", "local", "security", "cases"]);
 
 export async function onRequestGet(context) {
   const { request, env } = context;
@@ -14,8 +15,8 @@ export async function onRequestGet(context) {
   if (q.length > 200) return jsonError(400, "query_too_long", "검색어는 200자 이내여야 합니다.");
 
   const categoryRaw = (url.searchParams.get("category") || "").trim();
-  // 과거 mcp 카테고리 링크/요청은 tools(tools 에 통합됨)로 정규화한다.
-  const categoryNorm = categoryRaw === "mcp" ? "tools" : categoryRaw;
+  // 과거 models / tools / mcp 카테고리 링크·요청도 8종(llm / coding / agent …)으로 정규화한다.
+  const categoryNorm = normalizeCategoryKey(categoryRaw);
   const category = CATEGORIES.has(categoryNorm) ? categoryNorm : "";
   const fromRaw = (url.searchParams.get("from") || "").trim();
   const toRaw = (url.searchParams.get("to") || "").trim();

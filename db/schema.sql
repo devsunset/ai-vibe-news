@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS articles (
   title_orig             TEXT NOT NULL,
   summary_json           TEXT NOT NULL,                -- {summary_3lines, why_it_matters, action_tip}
   category               TEXT NOT NULL DEFAULT 'cases'
-                         CHECK (category IN ('tools', 'models', 'infra', 'cases')),
+                         CHECK (category IN ('llm', 'opensource', 'coding', 'agent', 'infra', 'local', 'security', 'cases')),
   difficulty             TEXT NOT NULL DEFAULT '실전'
                          CHECK (difficulty IN ('입문', '실전', '심화')),
   tags_json              TEXT NOT NULL DEFAULT '[]',

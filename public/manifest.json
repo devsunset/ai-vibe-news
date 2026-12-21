@@ -1,6 +1,7 @@
 {
   "name": "AI·바이브 코딩 데일리 뉴스",
   "short_name": "AI Vibe News",
+  "version": "1.0.0",
   "description": "무료 티어 AI 코딩 도구·새 모델·인프라·보안·활용 사례 소식을 날짜별·카테고리별 한국어 3줄 요약 기사로 정리",
   "lang": "ko",
   "dir": "ltr",

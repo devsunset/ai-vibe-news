@@ -1,11 +1,53 @@
 // API 클라이언트 — JSON 페치 + 메모리 캐시 + SSE(챗봇) 스트리밍 파서
 
+// 8종 카테고리 (표시 순서 = 탭 순서)
 export const CATEGORY_LABELS = {
-  models: "모델·출시",
-  tools: "코딩·에이전트",
-  infra: "인프라·보안",
+  llm: "LLM·신규모델",
+  opensource: "오픈소스·논문",
+  coding: "코딩도구·IDE",
+  agent: "에이전트·MCP",
+  infra: "인프라·호스팅",
+  local: "로컬AI·하드웨어",
+  security: "보안·규제",
   cases: "활용·사례",
 };
+
+// 과거 4~5종 카테고리 및 별칭 → 8종 키 매핑
+export const CATEGORY_ALIASES = {
+  models: "llm",
+  model: "llm",
+  tools: "coding",
+  tool: "coding",
+  ide: "coding",
+  devtools: "coding",
+  mcp: "agent",
+  agents: "agent",
+  agentic: "agent",
+  papers: "opensource",
+  paper: "opensource",
+  oss: "opensource",
+  "open-source": "opensource",
+  open_source: "opensource",
+  hosting: "infra",
+  infrastructure: "infra",
+  "local-ai": "local",
+  local_ai: "local",
+  localai: "local",
+  hardware: "local",
+  regulation: "security",
+  "use-cases": "cases",
+  usecases: "cases",
+  use_cases: "cases",
+  case: "cases",
+};
+
+// 임의의 카테고리 문자열을 8종 키로 정규화한다. 모르는 값이면 fallback(기본 "")을 돌려준다.
+export function normalizeCategoryKey(raw, fallback) {
+  const value = String(raw || "").trim().toLowerCase();
+  const mapped = CATEGORY_ALIASES[value] || value;
+  if (Object.prototype.hasOwnProperty.call(CATEGORY_LABELS, mapped)) return mapped;
+  return fallback === undefined ? "" : fallback;
+}
 
 export const PRICING_LABELS = {
   free: "완전 무료",

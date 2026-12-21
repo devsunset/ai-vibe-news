@@ -30,7 +30,7 @@ sources:
     type: hn_algolia
     tier: 1
     weight: 26
-    category: cases
+    category: llm
     lang: en
     enabled: true
     params:
@@ -44,7 +44,7 @@ sources:
     type: hn_algolia
     tier: 1
     weight: 27
-    category: tools
+    category: coding
     lang: en
     enabled: true
     params:
@@ -58,7 +58,7 @@ sources:
     type: hn_algolia
     tier: 1
     weight: 24
-    category: tools
+    category: agent
     lang: en
     enabled: true
     params:
@@ -72,7 +72,7 @@ sources:
     type: hn_algolia
     tier: 1
     weight: 23
-    category: models
+    category: llm
     lang: en
     enabled: true
     params:
@@ -86,7 +86,7 @@ sources:
     type: hf_papers
     tier: 1
     weight: 24
-    category: models
+    category: opensource
     lang: en
     enabled: true
     params:
@@ -97,7 +97,7 @@ sources:
     type: hf_models
     tier: 1
     weight: 22
-    category: models
+    category: opensource
     lang: en
     enabled: true
     params:
@@ -108,7 +108,7 @@ sources:
     type: github_trending
     tier: 1
     weight: 23
-    category: tools
+    category: opensource
     lang: en
     enabled: true
     params:
@@ -121,7 +121,7 @@ sources:
     type: github_releases
     tier: 1
     weight: 26
-    category: tools
+    category: coding
     lang: en
     enabled: true
     url: "https://github.com/openai/codex/releases.atom"
@@ -131,7 +131,7 @@ sources:
     type: github_releases
     tier: 1
     weight: 26
-    category: tools
+    category: coding
     lang: en
     enabled: true
     url: "https://github.com/anthropics/claude-code/releases.atom"
@@ -141,7 +141,7 @@ sources:
     type: github_releases
     tier: 1
     weight: 24
-    category: tools
+    category: coding
     lang: en
     enabled: true
     url: "https://github.com/google-gemini/gemini-cli/releases.atom"
@@ -151,7 +151,7 @@ sources:
     type: github_releases
     tier: 2
     weight: 20
-    category: tools
+    category: local
     lang: en
     enabled: true
     url: "https://github.com/ollama/ollama/releases.atom"
@@ -161,7 +161,7 @@ sources:
     type: github_releases
     tier: 2
     weight: 19
-    category: tools
+    category: local
     lang: en
     enabled: true
     url: "https://github.com/ggml-org/llama.cpp/releases.atom"
@@ -171,7 +171,7 @@ sources:
     type: github_releases
     tier: 2
     weight: 19
-    category: tools
+    category: agent
     lang: en
     enabled: true
     url: "https://github.com/All-Hands-AI/OpenHands/releases.atom"
@@ -181,7 +181,7 @@ sources:
     type: github_releases
     tier: 2
     weight: 19
-    category: tools
+    category: coding
     lang: en
     enabled: true
     url: "https://github.com/cline/cline/releases.atom"
@@ -192,7 +192,7 @@ sources:
     type: rss
     tier: 2
     weight: 28
-    category: models
+    category: llm
     lang: en
     enabled: true
     url: "https://openai.com/news/rss.xml"
@@ -202,7 +202,7 @@ sources:
     type: rss
     tier: 2
     weight: 25
-    category: models
+    category: llm
     lang: en
     enabled: true
     url: "https://blog.google/technology/ai/rss/"
@@ -212,7 +212,7 @@ sources:
     type: rss
     tier: 2
     weight: 24
-    category: models
+    category: llm
     lang: en
     enabled: true
     url: "https://deepmind.google/blog/rss.xml"
@@ -222,7 +222,7 @@ sources:
     type: atom
     tier: 2
     weight: 21
-    category: tools
+    category: coding
     lang: en
     enabled: true
     url: "https://developers.googleblog.com/feeds/posts/default"
@@ -262,7 +262,7 @@ sources:
     type: rss
     tier: 2
     weight: 21
-    category: tools
+    category: coding
     lang: en
     enabled: true
     url: "https://github.blog/feed/"
@@ -272,7 +272,7 @@ sources:
     type: rss
     tier: 2
     weight: 21
-    category: models
+    category: opensource
     lang: en
     enabled: true
     url: "https://huggingface.co/blog/feed.xml"
@@ -282,7 +282,7 @@ sources:
     type: rss
     tier: 2
     weight: 19
-    category: tools
+    category: coding
     lang: en
     enabled: true
     url: "https://code.visualstudio.com/feed.xml"
@@ -292,7 +292,7 @@ sources:
     type: rss
     tier: 2
     weight: 19
-    category: tools
+    category: agent
     lang: en
     enabled: true
     url: "https://blog.langchain.dev/rss/"
@@ -302,7 +302,7 @@ sources:
     type: rss
     tier: 2
     weight: 22
-    category: models
+    category: llm
     lang: en
     enabled: true
     url: "https://ai.meta.com/blog/rss/"
@@ -343,7 +343,7 @@ sources:
     type: rss
     tier: 3
     weight: 16
-    category: models
+    category: opensource
     lang: en
     enabled: true
     url: "https://export.arxiv.org/rss/cs.AI"
@@ -383,7 +383,7 @@ sources:
     type: rss
     tier: 3
     weight: 20
-    category: models
+    category: llm
     lang: en
     enabled: true
     url: "https://news.google.com/rss/search?q=Anthropic+Claude+when:1d&hl=en-US&gl=US&ceid=US:en"
@@ -395,7 +395,7 @@ sources:
     type: rss
     tier: 3
     weight: 18
-    category: models
+    category: local
     lang: en
     enabled: false
     url: "https://www.reddit.com/r/LocalLLaMA/.rss"
@@ -405,7 +405,7 @@ sources:
     type: rss
     tier: 3
     weight: 18
-    category: tools
+    category: cases
     lang: en
     enabled: false
     url: "https://www.reddit.com/r/ClaudeAI/.rss"
@@ -415,7 +415,7 @@ sources:
     type: rss
     tier: 3
     weight: 18
-    category: cases
+    category: coding
     lang: en
     enabled: false
     url: "https://www.reddit.com/r/vibecoding/.rss"
