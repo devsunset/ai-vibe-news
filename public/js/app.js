@@ -2019,7 +2019,7 @@ async function handleDeleteAdminSource(s, btn) {
       a.confirmDeleteId = "";
       a.confirmTimer = null;
       if (state.view === "status") renderAdminSources();
-    }, 4500);
+    }, 10000);
     renderAdminSources();
     return;
   }
