@@ -119,7 +119,7 @@ function stripTags(fragment) {
 // ---------------------------------------------------------------------------
 // 원문 HTML 가져오기 (수동 리다이렉트 추적 + SSRF 방지 + 타임아웃)
 // ---------------------------------------------------------------------------
-async function fetchHtml(startUrl, maxRedirects = 3) {
+async function fetchHtml(startUrl, maxRedirects = 3, timeoutMs = FETCH_TIMEOUT_MS) {
   let current = toUrl(startUrl);
   if (!current) return { ok: false, error: "unsafe_url" };
 
@@ -137,7 +137,7 @@ async function fetchHtml(startUrl, maxRedirects = 3) {
             "Accept-Language": "en-US,en;q=0.9,ja;q=0.8,ko;q=0.7",
           },
         },
-        FETCH_TIMEOUT_MS
+        timeoutMs
       );
     } catch (err) {
       return { ok: false, error: "fetch_failed", finalUrl: current.href };
@@ -215,6 +215,10 @@ function extractResolvedFromBatch(text) {
   return match ? match[1] : "";
 }
 
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 async function resolveGoogleNewsUrl(url) {
   const articleId = (url.pathname.split("/articles/")[1] || "").split("/")[0];
   if (!articleId) return { url: "", error: "no_id" };
@@ -227,8 +231,16 @@ async function resolveGoogleNewsUrl(url) {
   pageUrl.searchParams.set("gl", "US");
   pageUrl.searchParams.set("ceid", "US:en");
 
-  const page = await fetchHtml(pageUrl.href, 1);
-  if (!page.ok || !page.html) return { url: "", error: "page_" + (page.error || "empty") };
+  // Google 이 가끔 429/503/지연을 돌려줘서 한 번 더 시도한다.
+  let page = null;
+  let pageError = "empty";
+  for (let attempt = 0; attempt < 2; attempt++) {
+    page = await fetchHtml(pageUrl.href, 1, 8000);
+    if (page.ok && page.html) break;
+    pageError = page.error || "empty";
+    if (attempt === 0) await sleep(450);
+  }
+  if (!page || !page.ok || !page.html) return { url: "", error: "page_" + pageError };
   const sg = /data-n-a-sg="([^"]+)"/.exec(page.html);
   const ts = /data-n-a-ts="([^"]+)"/.exec(page.html);
   if (!sg || !ts) return { url: "", error: "no_sig" };
@@ -245,28 +257,37 @@ async function resolveGoogleNewsUrl(url) {
   ];
   const body = "f.req=" + encodeURIComponent(JSON.stringify([[payload]]));
 
-  try {
-    const resp = await fetchWithTimeout(
-      GOOGLE_NEWS_BATCH_URL,
-      {
-        method: "POST",
-        headers: {
-          "User-Agent": UA,
-          "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
-          Accept: "*/*",
+  let batchError = "fetch_failed";
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const resp = await fetchWithTimeout(
+        GOOGLE_NEWS_BATCH_URL,
+        {
+          method: "POST",
+          headers: {
+            "User-Agent": UA,
+            "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
+            Accept: "*/*",
+            Referer: "https://news.google.com/",
+          },
+          body,
         },
-        body,
-      },
-      FETCH_TIMEOUT_MS
-    );
-    if (!resp.ok) return { url: "", error: "batch_http_" + resp.status };
-    const resolved = extractResolvedFromBatch(await resp.text());
-    if (!resolved) return { url: "", error: "batch_parse" };
-    if (!toUrl(resolved)) return { url: "", error: "batch_bad_url" };
-    return { url: resolved, error: "" };
-  } catch (err) {
-    return { url: "", error: "batch_fetch_failed" };
+        FETCH_TIMEOUT_MS
+      );
+      if (resp.ok) {
+        const resolved = extractResolvedFromBatch(await resp.text());
+        if (!resolved) return { url: "", error: "batch_parse" };
+        if (!toUrl(resolved)) return { url: "", error: "batch_bad_url" };
+        return { url: resolved, error: "" };
+      }
+      batchError = "batch_http_" + resp.status;
+      if (resp.status !== 429 && resp.status < 500) return { url: "", error: batchError };
+    } catch (err) {
+      batchError = "batch_fetch_failed";
+    }
+    if (attempt === 0) await sleep(500);
   }
+  return { url: "", error: batchError };
 }
 
 // ---------------------------------------------------------------------------

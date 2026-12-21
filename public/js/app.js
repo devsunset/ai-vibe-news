@@ -794,21 +794,41 @@ function createCard(card, options) {
   }
   const meta = el("div", { class: "article-meta" }, metaChildren);
 
-  // 제목
+  // 2) 제목 (한국어 기사 제목)
   const titleText = card.title_ko || "(제목 없음)";
   const titleLink = href
     ? el("a", { href, target: "_blank", rel: "noopener noreferrer", text: titleText })
     : el("span", { text: titleText });
-  const title = el("h3", { class: "article-title" }, [titleLink]);
+  const title = el("h2", { class: "article-title" }, [titleLink]);
 
-  // 2~3줄 핵심 요약
-  const summaryList = lines.length ? el("ul", { class: "article-summary" }, lines.map((line) => el("li", { text: line }))) : null;
+  // 3) 원문 제목 — 제목 바로 밑에 작고 은은한 서브텍스트 (한국어 기사라 한국어 제목과 같으면 생략)
+  const origTitleText = String(card.title_orig || "").trim();
+  const origTitle =
+    origTitleText && origTitleText !== String(titleText).trim()
+      ? el("p", { class: "article-orig-title", text: origTitleText })
+      : null;
 
-  // '왜 중요할까' — 해당 기사의 핵심 한 줄이므로 '더 보기' 안에 숨기지 않고 본문에 항상 노출한다.
-  const whyBox = summary.why_it_matters
+  // 4) 핵심 한줄 요약 (기존 '왜 중요할까' 라벨 → '핵심 한줄 요약') — 원문 제목 바로 아래 강조 줄
+  const keyLine = summary.why_it_matters
     ? el("div", { class: "article-why" }, [
-        el("strong", { class: "article-why-label", text: "왜 중요할까" }),
+        el("strong", { class: "article-why-label", text: "핵심 한줄 요약" }),
         el("span", { class: "article-why-text", text: summary.why_it_matters }),
+      ])
+    : null;
+
+  // 5) 3줄 요약 — 소제목 라벨 아래 불릿 목록
+  const summaryBox = lines.length
+    ? el("div", { class: "article-summary-box" }, [
+        el("div", { class: "article-section-label", text: "3줄 요약" }),
+        el("ul", { class: "article-summary" }, lines.map((line) => el("li", { text: line }))),
+      ])
+    : null;
+
+  // 6) 바로 해볼 것 — 3줄 요약 아래 라벨 + 내용
+  const actionTipBox = summary.action_tip
+    ? el("div", { class: "article-tip" }, [
+        el("div", { class: "article-section-label", text: "바로 해볼 것" }),
+        el("p", { class: "article-tip-text", text: summary.action_tip }),
       ])
     : null;
 
@@ -855,20 +875,9 @@ function createCard(card, options) {
     },
   });
 
-  // 카드 본문 상세 — '더 보기' 접힘 없이 항상 노출: 바로 해볼 것 · 스니펫 · 원문 제목 · 관련 출처 · #태그
-  const bodyParts = [];
-  if (summary.action_tip) {
-    bodyParts.push(el("p", { class: "detail-para" }, [el("strong", { text: "바로 해볼 것" }), summary.action_tip]));
-  }
-  const snippets = buildSnippets(card.snippets);
-  if (snippets) bodyParts.push(snippets);
-  if (card.title_orig) {
-    bodyParts.push(el("p", { class: "detail-para" }, [el("strong", { text: "원문 제목" }), card.title_orig]));
-  }
-  const related = buildRelated(card.related);
-  if (related) bodyParts.push(related);
-
+  // 7) #태그 칩 목록
   const tagList = Array.isArray(card.tags) ? card.tags.slice(0, 6) : [];
+  let tagsBox = null;
   if (tagList.length) {
     const tagButtons = [];
     for (let i = 0; i < tagList.length; i++) {
@@ -886,9 +895,16 @@ function createCard(card, options) {
         })
       );
     }
-    bodyParts.push(el("div", { class: "tags" }, tagButtons));
+    tagsBox = el("div", { class: "tags" }, tagButtons);
   }
-  const detailBox = bodyParts.length ? el("div", { class: "article-detail" }, bodyParts) : null;
+
+  // 참고 정보 — 있는 기사만: 명령어·링크 스니펫 · 관련 출처 (태그 아래 · 액션 바 위)
+  const extraParts = [];
+  const snippets = buildSnippets(card.snippets);
+  if (snippets) extraParts.push(snippets);
+  const related = buildRelated(card.related);
+  if (related) extraParts.push(related);
+  const extraBox = extraParts.length ? el("div", { class: "article-detail" }, extraParts) : null;
 
   // 카드 하단 액션 바 — 원문 보기 · 원문 번역(외국어만) · 북마크 · 유용해요 · 링크 복사 (모두 같은 30px 소프트 버튼)
   const actionButtons = [originLink, translateBtn, bookmarkBtn];
@@ -923,7 +939,8 @@ function createCard(card, options) {
   );
   const actionsLeft = el("div", { class: "card-actions-left" }, actionButtons);
   const foot = el("div", { class: "card-actions" }, [actionsLeft]);
-  const children = [meta, title, summaryList, whyBox, detailBox, foot];
+  // 카드 위→아래: 메타 → 제목 → 원문 제목 → 핵심 한줄 요약 → 3줄 요약 → 바로 해볼 것 → #태그 → (참고 정보) → 액션 바
+  const children = [meta, title, origTitle, keyLine, summaryBox, actionTipBox, tagsBox, extraBox, foot];
   return el("article", { class: "article-item" }, children);
 }
 
@@ -1688,7 +1705,7 @@ function renderTranslateResult(data) {
       summaryParts.push(el("ul", { class: "translate-summary-list" }, lines.map((line) => el("li", { text: line }))));
     }
     if (summary.why_it_matters) {
-      summaryParts.push(el("p", { class: "translate-summary-para" }, [el("strong", { text: "왜 중요할까" }), summary.why_it_matters]));
+      summaryParts.push(el("p", { class: "translate-summary-para" }, [el("strong", { text: "핵심 한줄 요약" }), summary.why_it_matters]));
     }
     if (summary.action_tip) {
       summaryParts.push(el("p", { class: "translate-summary-para" }, [el("strong", { text: "바로 해볼 것" }), summary.action_tip]));
