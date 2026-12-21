@@ -908,7 +908,7 @@ async function loadSearch(q) {
 }
 
 // ---------------------------------------------------------------------------
-// 소스 & 상태
+// 관리자 전용 — 소스 & 시스템 상태 (#/admin)
 // ---------------------------------------------------------------------------
 const OVERALL_STATUS_LABELS = { ok: "정상", degraded: "일부 지연", down: "점검 필요" };
 const CIRCUIT_STATE_LABELS = { CLOSED: "정상", OPEN: "오류", HALF_OPEN: "복구 중" };
@@ -1041,12 +1041,12 @@ function parseRoute() {
 
 function onRouteChange() {
   const route = parseRoute();
-  if (route.path === "radar") {
-    // 제거된 레이더 화면으로 직접 접속하면 피드로 보낸다.
+  if (route.path === "radar" || route.path === "status") {
+    // 제거된 레이더 화면과 일반 사용자용 상태 경로는 피드로 보낸다. 관리자 상태 화면은 #/admin 에서만 연다.
     location.replace("#/feed");
     return;
   }
-  const views = ["feed", "bookmarks", "status", "search"];
+  const views = ["feed", "bookmarks", "search", "admin"];
   const view = views.indexOf(route.path) >= 0 ? route.path : "feed";
   state.view = view;
 
@@ -1067,7 +1067,7 @@ function onRouteChange() {
     }
   } else if (view === "bookmarks") {
     renderBookmarks();
-  } else if (view === "status") {
+  } else if (view === "admin") {
     loadStatus();
   } else if (view === "search") {
     loadSearch(route.params.get("q") || "");

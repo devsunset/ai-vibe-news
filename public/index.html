@@ -22,7 +22,6 @@
       <nav class="nav" aria-label="주요 메뉴">
         <a href="#/feed" class="nav-link" data-nav="feed">뉴스</a>
         <a href="#/bookmarks" class="nav-link" data-nav="bookmarks">북마크</a>
-        <a href="#/status" class="nav-link" data-nav="status">상태</a>
       </nav>
 
       <form id="search-form" class="search-form" role="search">
@@ -120,10 +119,13 @@
       <div id="search-results" class="feed" aria-live="polite"></div>
     </section>
 
-    <!-- 소스 & 상태 -->
-    <section id="view-status" class="view hidden" data-view="status">
+    <!-- 관리자 전용: 소스 & 시스템 상태 (#/admin 직접 접근 시에만 표시) -->
+    <section id="view-status" class="view hidden" data-view="admin">
       <div class="section-head">
-        <h2>소스 &amp; 시스템 상태</h2>
+        <div class="admin-head">
+          <h2>관리자 · 소스 &amp; 시스템 상태</h2>
+          <a href="#/feed" class="admin-back-link">← 뉴스로 돌아가기</a>
+        </div>
         <button id="status-refresh" class="btn ghost small" type="button">새로고침</button>
       </div>
       <div id="status-summary" class="status-summary"></div>
