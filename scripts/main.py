@@ -46,7 +46,7 @@ from pipeline.publisher import (  # noqa: E402
 from pipeline.push_notify import build_push_payload, run_push_dispatch  # noqa: E402
 from pipeline.radar import generate_weekly_radar, should_refresh_weekly  # noqa: E402
 from pipeline.scorer import compute_score, score_cluster  # noqa: E402
-from pipeline.summarizer import ArticleInput, Summarizer, fallback_summary  # noqa: E402
+from pipeline.summarizer import ArticleInput, Summarizer, fallback_summary, normalize_category  # noqa: E402
 
 try:
     import httpx  # type: ignore
@@ -107,7 +107,7 @@ def load_fixture_items(path: Path = FIXTURES_PATH) -> list[RawItem]:
             source_tier=int(raw["source_tier"]),
             source_weight=float(raw["source_weight"]),
             source_lang=raw.get("source_lang", "en"),
-            category=raw.get("category", "cases"),
+            category=normalize_category(raw.get("category", "cases")),
             title=raw["title"],
             url=raw["url"],
             published_at=raw["published_at"],
@@ -205,7 +205,7 @@ async def retry_pending_rows(rows: list[dict[str, Any]], publisher: Publisher,
         entries.append((
             idx, str(row.get("source_name") or ""), str(row.get("title_orig") or ""),
             str(row.get("url") or ""), str(row.get("published_at") or ""), content,
-            str(row.get("category") or "cases"),
+            normalize_category(row.get("category") or "cases"),
         ))
     results = await summarizer.summarize(entries)
     recovered = 0
@@ -238,7 +238,7 @@ async def retry_pending_rows(rows: list[dict[str, Any]], publisher: Publisher,
                 "why_it_matters": summary.get("why_it_matters") or "",
                 "action_tip": summary.get("action_tip") or "",
             }, ensure_ascii=False),
-            "category": summary.get("category") or row.get("category"),
+            "category": normalize_category(summary.get("category") or row.get("category")),
             "difficulty": summary.get("difficulty") or "실전",
             "tags_json": json.dumps(tags, ensure_ascii=False),
             "summary_status": "done",

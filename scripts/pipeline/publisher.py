@@ -27,8 +27,16 @@ except ImportError:  # pragma: no cover
 CF_API = "https://api.cloudflare.com/client/v4"
 
 KV_HOT_KEYS = ("today_top5", "home_page1", "tech_radar", "latest_meta", "dates_index")
-CATEGORY_KEYS = ("tools", "models", "mcp", "infra", "cases")
+CATEGORY_KEYS = ("tools", "models", "infra", "cases")
+CATEGORY_ALIASES = {"mcp": "tools"}  # 4개 카테고리 통합: mcp → tools
 KV_TTL_SECONDS = 60 * 60 * 36  # 36시간 (배치가 6시간마다 갱신)
+
+
+def normalize_category(value: Any, default: str = "cases") -> str:
+    """mcp 등 과거 카테고리를 4개 카테고리(tools/models/infra/cases)로 정규화한다."""
+    v = str(value or "").strip().lower()
+    v = CATEGORY_ALIASES.get(v, v)
+    return v if v in CATEGORY_KEYS else default
 
 
 class CloudflareAPIError(Exception):
@@ -358,7 +366,7 @@ def row_to_card(row: dict[str, Any]) -> dict[str, Any]:
             "why_it_matters": summary.get("why_it_matters") or "",
             "action_tip": summary.get("action_tip") or "",
         },
-        "category": row.get("category"),
+        "category": normalize_category(row.get("category")),
         "difficulty": row.get("difficulty"),
         "tags": tags,
         "source": {
@@ -433,7 +441,7 @@ class Publisher:
 
     async def update_article_summary(self, article: dict[str, Any]) -> None:
         await self.d1.execute(UPDATE_SUMMARY_SQL, [
-            article["title_ko"], article["summary_json"], article["category"], article["difficulty"],
+            article["title_ko"], article["summary_json"], normalize_category(article.get("category")), article["difficulty"],
             article["tags_json"], article["summary_status"], article["utility_score"], article["hype_score"],
             article["pricing_tier"], article["is_breaking"], article["extracted_snippets_json"],
             article["score"], article["id"],
@@ -474,9 +482,7 @@ class Publisher:
             if not d:
                 continue
             entry = by_date.setdefault(d, {"date": d, "total": 0, "categories": {k: 0 for k in CATEGORY_KEYS}})
-            cat = str(row.get("category") or "cases")
-            if cat not in entry["categories"]:
-                cat = "cases"
+            cat = normalize_category(row.get("category"))
             n = int(row.get("n") or 0)
             entry["categories"][cat] += n
             entry["total"] += n
@@ -584,7 +590,7 @@ def build_article_payload(
         "title_ko": summary.get("title_ko") or rep.title,
         "title_orig": rep.title,
         "summary_json": json.dumps(summary_clean, ensure_ascii=False),
-        "category": summary.get("category") or rep.category,
+        "category": normalize_category(summary.get("category") or rep.category),
         "difficulty": summary.get("difficulty") or "실전",
         "tags_json": json.dumps(tags, ensure_ascii=False),
         "source_name": rep.source_name,

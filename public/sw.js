@@ -5,10 +5,10 @@
  *  - Web Push 수신(push) / 알림 클릭(notificationclick) / 구독 갱신(pushsubscriptionchange)
  *    ※ 실제 푸시 암호화·발송은 GitHub Actions 의 Python pywebpush 가 담당한다.
  */
-const VERSION = "v3.3.4";
+const VERSION = "v3.3.5";
 const CACHE_NAME = "ai-vibe-news-" + VERSION;
 // index.html 의 자산 링크·JS 모듈 import 에 붙인 버스팅 쿼리와 같은 값
-const ASSET_QUERY = "?v=3.3.4";
+const ASSET_QUERY = "?v=3.3.5";
 const APP_SHELL = [
   "/",
   "/index.html",

@@ -1,6 +1,6 @@
 // RAG 뉴스 챗 — POST /api/chat SSE 스트림을 점진 렌더링(textContent 만 사용)
 
-import { streamChat, safeHttpsUrl } from "./api.js?v=3.3.4";
+import { streamChat, safeHttpsUrl } from "./api.js?v=3.3.5";
 
 export function initChat(options) {
   const toggleBtn = options.toggleBtn;

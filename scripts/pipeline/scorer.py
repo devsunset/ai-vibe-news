@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 # (키워드, 가산점) — 소문자 비교
+# 참고: MCP 는 별도 카테고리 없이 tools 로 통합됐고, 아래 mcp 키워드는 내용 관련성 배점용으로만 유지한다.
 VIBE_KEYWORDS: list[tuple[str, float]] = [
     ("vibe coding", 4.0), ("바이브 코딩", 4.0), ("claude code", 3.5), ("codex", 3.0),
     ("cursor", 3.0), ("windsurf", 2.5), ("copilot", 2.0), ("antigravity", 2.5),

@@ -31,9 +31,19 @@ except ImportError:  # pragma: no cover
     HAS_PYDANTIC = False
     BaseModel = object  # type: ignore
 
-CATEGORIES = ("tools", "models", "mcp", "infra", "cases")
+CATEGORIES = ("tools", "models", "infra", "cases")
+CATEGORY_ALIASES = {"mcp": "tools"}  # 4개 카테고리 통합: mcp → tools
 DIFFICULTIES = ("입문", "실전", "심화")
 PRICING_TIERS = ("free", "freemium", "paid")
+
+
+def normalize_category(value: Any, default: str = "cases") -> str:
+    """LLM/소스가 mcp 를 반환해도 tools 로 정규화한다(4개 카테고리 통합)."""
+    v = str(value or "").strip().lower()
+    v = CATEGORY_ALIASES.get(v, v)
+    return v if v in CATEGORIES else default
+
+
 BATCH_SIZE = 8
 MAX_LLM_RESPONSE_CHARS = 400_000
 
@@ -55,7 +65,7 @@ SYSTEM_PROMPT = """\
   summary_3lines: [string, string, string] 정확히 3줄
   why_it_matters: string (실무/바이브 코딩 관점 의미, 2문장 이내)
   action_tip: string (오늘 바로 해볼 구체적 행동 1가지)
-  category: "tools" | "models" | "mcp" | "infra" | "cases"
+  category: "tools" | "models" | "infra" | "cases" (MCP·프롬프트·스킬 관련 기사는 tools 로 분류)
   difficulty: "입문" | "실전" | "심화"
   tags: string[] (1~5개, '#' 없이)
   utility_score: integer 1~10 (실무 적용 가치)
@@ -92,10 +102,10 @@ if HAS_PYDANTIC:
         @field_validator("category")
         @classmethod
         def _category(cls, v: str) -> str:
-            v = (v or "").strip().lower()
-            if v not in CATEGORIES:
+            normalized = normalize_category(v, default="")
+            if not normalized:
                 raise ValueError(f"invalid category: {v}")
-            return v
+            return normalized
 
         @field_validator("difficulty")
         @classmethod
@@ -149,9 +159,7 @@ else:  # pragma: no cover - dry-run/경량 환경용 동등 수동 검증
         lines = [str(x).strip() for x in (payload.get("summary_3lines") or []) if str(x).strip()]
         if len(lines) < 3:
             raise SummaryValidationError("summary_3lines must have 3 lines")
-        category = str(payload.get("category") or "cases").strip().lower()
-        if category not in CATEGORIES:
-            category = "cases"
+        category = normalize_category(payload.get("category") or "cases")
         difficulty = str(payload.get("difficulty") or "실전").strip()
         if difficulty not in DIFFICULTIES:
             difficulty = "실전"
@@ -379,7 +387,7 @@ def fallback_summary(entry: ArticleInput) -> dict[str, Any]:
         "summary_3lines": lines[:3],
         "why_it_matters": "",
         "action_tip": "",
-        "category": entry.category_hint if entry.category_hint in CATEGORIES else "cases",
+        "category": normalize_category(entry.category_hint),
         "difficulty": "실전",
         "tags": [],
         "utility_score": 5,
@@ -460,7 +468,8 @@ class Summarizer:
         """
         results: dict[int, dict[str, Any]] = {}
         article_inputs = [
-            ArticleInput(idx=i, source_name=sn, title=t, url=u, published_at=pt, content=c, category_hint=cat)
+            ArticleInput(idx=i, source_name=sn, title=t, url=u, published_at=pt, content=c,
+                         category_hint=normalize_category(cat))
             for (i, sn, t, u, pt, c, cat) in entries
         ]
         if not self.has_provider:

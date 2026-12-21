@@ -16,6 +16,7 @@ from typing import Any
 from pipeline.dedup_cluster import week_key_for
 
 # (표시 이름, [별칭...]) — 소문자 부분 문자열/단어 경계 매칭
+# 참고: MCP 는 기사 카테고리가 아니라 레이더가 집계하는 도구 이름으로만 유지한다(카테고리는 tools 로 통합).
 TOOL_CATALOG: list[tuple[str, list[str]]] = [
     ("Claude Code", ["claude code"]),
     ("OpenAI Codex", ["codex"]),

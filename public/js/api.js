@@ -1,11 +1,10 @@
 // API 클라이언트 — JSON 페치 + 메모리 캐시 + SSE(챗봇) 스트리밍 파서
 
 export const CATEGORY_LABELS = {
-  tools: "코딩 도구·IDE",
-  models: "새 모델·오픈소스",
-  mcp: "MCP·프롬프트·스킬",
-  infra: "무료 호스팅·인프라",
-  cases: "실전·수익화",
+  models: "모델·출시",
+  tools: "코딩·에이전트",
+  infra: "인프라·보안",
+  cases: "활용·사례",
 };
 
 export const PRICING_LABELS = {

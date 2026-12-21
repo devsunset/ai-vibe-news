@@ -140,7 +140,7 @@
 
 | 테이블 | 역할 | 주요 컬럼 |
 | --- | --- | --- |
-| `articles` | 기사 카드 | `id`, `url_hash` UNIQUE, `cluster_id`, `title_ko/orig`, `summary_json`, `category`(tools/models/mcp/infra/cases), `difficulty`, `tags_json`, `source_*`, `url` UNIQUE, `related_urls_json`, `score`, `votes`, `published_at`, `summary_status`(done/pending/fallback), `utility_score`, `hype_score`, `pricing_tier`, `is_breaking`, `extracted_snippets_json`, `week_key`, `embedding_status` — **views 없음** |
+| `articles` | 기사 카드 | `id`, `url_hash` UNIQUE, `cluster_id`, `title_ko/orig`, `summary_json`, `category`(tools/models/infra/cases — mcp 는 tools 로 통합), `difficulty`, `tags_json`, `source_*`, `url` UNIQUE, `related_urls_json`, `score`, `votes`, `published_at`, `summary_status`(done/pending/fallback), `utility_score`, `hype_score`, `pricing_tier`, `is_breaking`, `extracted_snippets_json`, `week_key`, `embedding_status` — **views 없음** |
 | `articles_fts` | FTS5 external content | `title_ko, title_orig, summary_json, tags_json`, `content='articles'`, `content_rowid='rowid'`, `unicode61 remove_diacritics 2` |
 | `source_health` | Circuit Breaker | `source_id` PK, `circuit_state`(CLOSED/OPEN/HALF_OPEN), `consecutive_failures`, `opened_at`, `last_*`, `total_*` |
 | `tech_radar` | 주간 레이더 | PK(`week_key`, `tool_name`), `ring`(adopt/trial/assess), `delta`(up/down/new/same), `reason`, `score`, `mention_count`, `url` |
@@ -161,7 +161,7 @@
 ### GET `/api/news`
 | 파라미터 | 설명 |
 | --- | --- |
-| `category` | `tools` \| `models` \| `mcp` \| `infra` \| `cases` |
+| `category` | `tools` \| `models` \| `infra` \| `cases` (mcp 는 tools 로 정규화) |
 | `sort` | `latest`(최신, 기본값) \| `score`(중요도) \| `trending`(votes→score) |
 | `cursor` / `limit` | keyset 커서(URL 인코딩 JSON) / 1~50 (기본 20) |
 | `tag`, `source`, `tier` | 태그·소스 id·소스 티어 필터 |
@@ -393,5 +393,5 @@ PY
 ## API 추가: 날짜·카테고리 아카이브 (v3.3)
 
 - `GET /api/news?date=YYYY-MM-DD&category=&limit=40&sort=score|latest|trending&cursor=` — `date` 는 KST 하루 경계(전날 15:00Z ~ 당일 15:00Z, 상한 미포함)를 UTC ISO 범위로 변환해 `published_at` 을 필터한다. `limit` 기본 40, 최대 100.
-- `GET /api/news?dates=1` / `GET /api/dates` — `{ timezone: "Asia/Seoul", today, dates: [{ date, total, categories: { tools, models, mcp, infra, cases } }] }` 반환. KV `dates_index` 캐시 우선, 없으면 D1 `GROUP BY` 집계로 폴백.
+- `GET /api/news?dates=1` / `GET /api/dates` — `{ timezone: "Asia/Seoul", today, dates: [{ date, total, categories: { tools, models, infra, cases } }] }` 반환(mcp 건수는 tools 로 합산). KV `dates_index` 캐시 우선, 없으면 D1 `GROUP BY` 집계로 폴백.
 - 배치: `.github/workflows/crawl-and-build.yml` 이 `--max-articles "$MAX_ARTICLES"` (기본 80, repo variable `MAX_ARTICLES`)로 실행하고, pending 재처리 상한 80, KV `home_page1` 에 60건·`dates_index` 를 함께 기록한다.

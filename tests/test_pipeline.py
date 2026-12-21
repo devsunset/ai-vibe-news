@@ -269,6 +269,22 @@ class PublisherSqlTest(unittest.TestCase):
 
 
 class MiscTest(unittest.TestCase):
+    def test_category_normalization_mcp_to_tools(self):
+        from pipeline.publisher import normalize_category as pub_normalize
+        from pipeline.summarizer import normalize_category as sum_normalize
+        self.assertEqual(pub_normalize("mcp"), "tools")
+        self.assertEqual(pub_normalize("unknown"), "cases")
+        self.assertEqual(sum_normalize("mcp"), "tools")
+        self.assertEqual(sum_normalize("unknown"), "cases")
+        payload = {
+            "title_ko": "t", "summary_3lines": ["a", "b", "c"], "category": "mcp",
+            "difficulty": "실전", "tags": [], "utility_score": 5, "hype_score": 4,
+            "pricing_tier": "free", "is_breaking": False, "snippets": {},
+        }
+        self.assertEqual(validate_summary(payload)["category"], "tools")
+        fb = fallback_summary(ArticleInput(0, "s", "t", "https://example.com/a", "2026-12-20T00:00:00Z", "c", "mcp"))
+        self.assertEqual(fb["category"], "tools")
+
     def test_embedding_space_contract(self):
         self.assertEqual(resolve_space("gemini-768").dim, 768)
         self.assertEqual(resolve_space("bge-m3-1024").dim, 1024)

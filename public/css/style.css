@@ -132,7 +132,7 @@ img, svg, canvas { max-width: 100%; }
 .text-btn:disabled { opacity: 0.45; cursor: default; }
 
 /* ---------- 레이아웃 ---------- */
-.main { max-width: var(--maxw); margin: 0 auto; padding: 28px 20px 56px; }
+.main { max-width: var(--maxw); margin: 0 auto; padding: 22px 20px 56px; }
 .view { animation: fade-in 0.16s ease-out; }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 .view-desc { margin: 0 0 14px; }
@@ -149,46 +149,55 @@ img, svg, canvas { max-width: 100%; }
 .btn.ghost { background: transparent; color: var(--ink); border-color: var(--border-strong); }
 .btn.ghost:hover { border-color: var(--ink); opacity: 1; }
 
-/* ---------- 칩 ---------- */
-.chips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
-.chip {
-  appearance: none; -webkit-appearance: none;
-  background: transparent; color: var(--muted);
-  border: 1px solid var(--border); border-radius: 999px;
-  padding: 0 11px; font-size: 0.83rem; font-weight: 600; white-space: nowrap;
-  min-height: 32px; display: inline-flex; align-items: center; gap: 4px;
-}
-.chip:hover { color: var(--ink); border-color: var(--border-strong); }
-.chip.active { background: var(--ink); border-color: var(--ink); color: var(--bg); }
-.chip .count { font-weight: 500; font-size: 0.76rem; opacity: 0.65; }
-
 /* ---------- 오늘의 뉴스 헤드 ---------- */
-.feed-hero { margin: 0 0 18px; }
-.feed-title { margin: 0; font-size: 1.72rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.25; }
-.feed-subtitle { margin: 6px 0 4px; color: var(--muted); font-size: 0.93rem; }
+.feed-hero { margin: 0 0 12px; }
+.feed-hero-top { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap; }
+.feed-title { margin: 0; font-size: 1.6rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.25; }
+.feed-subtitle {
+  margin: 2px 0 0; color: var(--muted); font-size: 0.88rem;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
 
-/* ---------- 필터 ---------- */
+/* ---------- 필터 (딱 2줄: 카테고리 탭 1줄 + 드롭다운 1줄) ---------- */
 .filters {
   border-top: 1px solid var(--ink); border-bottom: 1px solid var(--border);
-  padding: 12px 0; display: flex; flex-direction: column; gap: 10px;
+  padding: 0 0 10px; display: flex; flex-direction: column; gap: 8px;
 }
-.filter-row { min-width: 0; }
-.filter-row .chips { width: 100%; }
-.filter-controls { display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; }
-.date-pick, .sort-pick { flex: 0 1 auto; display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
-.control-label { font-size: 0.78rem; font-weight: 600; color: var(--muted); white-space: nowrap; }
-.date-pick input[type="date"], .sort-pick select {
+.category-tabs {
+  display: flex; align-items: stretch; flex-wrap: nowrap; gap: 0;
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  border-bottom: 1px solid var(--border); min-width: 0;
+}
+.category-tabs::-webkit-scrollbar { display: none; }
+.cat-tab {
+  appearance: none; -webkit-appearance: none; background: none; border: 0; border-radius: 0;
+  flex: 0 0 auto; white-space: nowrap; min-height: 38px;
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 8px 11px; margin-bottom: -1px;
+  color: var(--muted); font-weight: 600; font-size: 0.86rem; letter-spacing: -0.01em;
+  border-bottom: 2px solid transparent;
+}
+.cat-tab:hover { color: var(--ink); }
+.cat-tab.active { color: var(--ink); font-weight: 700; border-bottom-color: var(--ink); }
+.filter-controls {
+  display: grid; grid-template-columns: minmax(0, 260px) minmax(0, 150px);
+  gap: 8px; align-items: center; justify-content: start;
+}
+.date-pick, .sort-pick { display: block; min-width: 0; }
+.date-pick select, .sort-pick select {
+  width: 100%; min-width: 0; max-width: none;
   border: 1px solid var(--border); border-radius: var(--radius);
   background: var(--surface); color: var(--ink);
-  padding: 0 8px; font-size: 0.8rem; min-height: 32px; max-width: 152px;
+  padding: 0 8px; font-size: 0.82rem; min-height: 36px;
+  text-overflow: ellipsis;
 }
-.date-pick input[type="date"]:focus, .sort-pick select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.date-pick select:focus, .sort-pick select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 /* ---------- 섹션 헤드 ---------- */
 .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .section-head h2 { margin: 0; font-size: 1.1rem; font-weight: 700; letter-spacing: -0.02em; }
 .section-head-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.feed-head { margin: 22px 0 2px; }
+.feed-head { margin: 16px 0 2px; }
 
 /* ---------- 기사 목록 ---------- */
 .feed { display: flex; flex-direction: column; }
@@ -365,24 +374,16 @@ img, svg, canvas { max-width: 100%; }
   .search-form input { flex: 1; width: auto; min-height: 40px; padding: 8px 12px; font-size: 0.9rem; }
   .search-submit { min-height: 40px; padding: 0 14px; }
   .text-btn { min-height: 40px; padding: 0 12px; }
-  .main { padding: 20px 16px 44px; }
-  .feed-title { font-size: 1.42rem; }
-  .feed-subtitle { font-size: 0.88rem; }
-  .filters { gap: 8px; }
-  .filter-row .chips {
-    flex-wrap: wrap; overflow: visible; gap: 6px; padding-bottom: 0;
-  }
-  .chip { min-height: 34px; flex: 0 0 auto; max-width: 100%; padding: 0 10px; font-size: 0.82rem; }
-  .chip .count { font-size: 0.74rem; }
+  .main { padding: 16px 16px 44px; }
+  .feed-title { font-size: 1.34rem; }
+  .feed-subtitle { font-size: 0.84rem; }
+  .filters { gap: 6px; padding-bottom: 8px; }
+  .cat-tab { padding: 7px 6px 6px; font-size: 0.8rem; min-height: 36px; }
   .filter-controls {
-    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 8px; align-items: end;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: 6px; justify-content: stretch;
   }
-  .date-pick, .sort-pick { display: flex; flex-direction: column; align-items: stretch; gap: 4px; min-width: 0; }
-  .control-label { font-size: 0.76rem; }
-  .date-pick input[type="date"], .sort-pick select {
-    width: 100%; max-width: none; min-height: 40px; font-size: 0.85rem; padding: 0 10px;
-  }
+  .date-pick select, .sort-pick select { min-height: 40px; font-size: 0.85rem; padding: 0 6px; }
   .article-item { padding: 18px 0; }
   .article-title { font-size: 1.1rem; }
   .article-summary { font-size: 0.92rem; }

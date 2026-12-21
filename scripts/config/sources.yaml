@@ -58,7 +58,7 @@ sources:
     type: hn_algolia
     tier: 1
     weight: 24
-    category: mcp
+    category: tools
     lang: en
     enabled: true
     params:
@@ -292,7 +292,7 @@ sources:
     type: rss
     tier: 2
     weight: 19
-    category: mcp
+    category: tools
     lang: en
     enabled: true
     url: "https://blog.langchain.dev/rss/"

@@ -4,7 +4,13 @@
 //  * /api/dates 와 /api/news?dates=1 이 공유한다.
 
 export const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
-export const CATEGORY_KEYS = ["tools", "models", "mcp", "infra", "cases"];
+export const CATEGORY_KEYS = ["tools", "models", "infra", "cases"];
+
+export function normalizeCategory(raw) {
+  const value = String(raw || "").trim().toLowerCase();
+  if (value === "mcp") return "tools"; // 과거 mcp 카테고리는 tools 로 통합
+  return CATEGORY_KEYS.indexOf(value) >= 0 ? value : "cases";
+}
 
 export function isValidDateString(value) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -59,7 +65,7 @@ export async function buildDateCountsFromD1(env, maxRows = 600) {
       byDate.set(d, entry);
     }
     const n = Number(rows[i].n) || 0;
-    const cat = CATEGORY_KEYS.indexOf(rows[i].category) >= 0 ? rows[i].category : "cases";
+    const cat = normalizeCategory(rows[i].category);
     entry.categories[cat] += n;
     entry.total += n;
   }
@@ -81,6 +87,12 @@ export function normalizeCachedDateIndex(cached) {
       const n = Number(src[key]) || 0;
       categories[key] = n;
       total += n;
+    }
+    // 과거 캐시에 남아 있을 수 있는 mcp 건수는 tools 로 합산한다.
+    const legacyMcp = Number(src.mcp) || 0;
+    if (legacyMcp) {
+      categories.tools += legacyMcp;
+      total += legacyMcp;
     }
     dates.push({ date: row.date, total: total || Number(row.total) || 0, categories });
   }

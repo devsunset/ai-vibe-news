@@ -15,7 +15,7 @@ import {
   PRICING_LABELS,
   RING_LABELS,
   DELTA_LABELS,
-} from "./api.js?v=3.3.4";
+} from "./api.js?v=3.3.5";
 import {
   getBookmarks,
   isBookmarked,
@@ -25,9 +25,9 @@ import {
   exportBookmarksJson,
   importBookmarksJson,
   onBookmarksChanged,
-} from "./bookmarks.js?v=3.3.4";
-import { initChat } from "./chat.js?v=3.3.4";
-import { initPushButton } from "./push.js?v=3.3.4";
+} from "./bookmarks.js?v=3.3.5";
+import { initChat } from "./chat.js?v=3.3.5";
+import { initPushButton } from "./push.js?v=3.3.5";
 
 const THEME_KEY = "aivn_theme";
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
@@ -166,18 +166,36 @@ function dateEntry(dateStr) {
   return null;
 }
 
-function allDateTotals() {
+const ALL_DATES_VALUE = "all";
+
+function categoryLabel(key) {
+  if (key === "mcp") return CATEGORY_LABELS.tools;
+  return CATEGORY_LABELS[key] || key || "";
+}
+
+function normalizeCategoryCounts(raw) {
   const categories = {};
   const keys = Object.keys(CATEGORY_LABELS);
   for (let i = 0; i < keys.length; i++) categories[keys[i]] = 0;
+  const src = raw || {};
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i];
+    categories[key] += Number(src[key]) || 0;
+  }
+  // 과거 캐시(dates_index)에 남아 있을 수 있는 mcp 건수를 tools 로 합산한다.
+  categories.tools += Number(src.mcp) || 0;
+  return categories;
+}
+
+function allDateTotals() {
+  const categories = normalizeCategoryCounts({});
+  const keys = Object.keys(CATEGORY_LABELS);
   let total = 0;
   const list = state.dates.list || [];
   for (let i = 0; i < list.length; i++) {
     total += Number(list[i].total) || 0;
-    const cats = list[i].categories || {};
-    for (let j = 0; j < keys.length; j++) {
-      categories[keys[j]] += Number(cats[keys[j]]) || 0;
-    }
+    const cats = normalizeCategoryCounts(list[i].categories);
+    for (let j = 0; j < keys.length; j++) categories[keys[j]] += cats[keys[j]];
   }
   return { total, categories };
 }
@@ -185,91 +203,77 @@ function allDateTotals() {
 function currentScopeTotals() {
   if (state.feed.date) {
     const entry = dateEntry(state.feed.date);
-    if (entry) return { total: entry.total, categories: entry.categories || {} };
+    if (entry) return { total: entry.total, categories: normalizeCategoryCounts(entry.categories) };
     return null;
   }
   return allDateTotals();
 }
 
-function renderDateChips() {
-  const container = $("date-chips");
-  if (!container) return;
+function dateOptionLabel(prefix, count) {
+  return prefix + " (" + (Number(count) || 0) + ")";
+}
+
+function renderDateSelect() {
+  const select = $("date-select");
+  if (!select) return;
   const today = state.dates.today;
   const yesterday = state.dates.yesterday;
   const entryToday = dateEntry(today);
   const entryYesterday = dateEntry(yesterday);
   const all = allDateTotals();
   const options = [
-    { mode: "today", label: "오늘", date: today, count: entryToday ? entryToday.total : 0 },
-    { mode: "yesterday", label: "어제", date: yesterday, count: entryYesterday ? entryYesterday.total : 0 },
+    { value: today, label: dateOptionLabel("오늘", entryToday ? entryToday.total : 0) },
+    { value: yesterday, label: dateOptionLabel("어제", entryYesterday ? entryYesterday.total : 0) },
   ];
-  // 기사가 있는 지난 날짜는 빠른 선택 칩으로 함께 보여준다(최근 6일).
+  // 기사가 있는 지난 날짜는 날짜 선택 드롭다운에 YYYY-MM-DD (N) 형식으로 보여준다.
   const extras = (state.dates.list || [])
-    .filter((row) => row && row.date !== today && row.date !== yesterday && Number(row.total) > 0)
-    .slice(0, 6);
+    .filter((row) => row && row.date !== today && row.date !== yesterday && Number(row.total) > 0);
   for (let i = 0; i < extras.length; i++) {
     const row = extras[i];
-    options.push({ mode: "custom", label: row.date.slice(2).replace(/-/g, "."), date: row.date, count: Number(row.total) || 0 });
+    options.push({ value: row.date, label: dateOptionLabel(row.date, row.total) });
   }
-  options.push({ mode: "all", label: "전체", date: "", count: all.total });
-  container.replaceChildren();
-  for (let i = 0; i < options.length; i++) {
-    const opt = options[i];
-    const active = opt.mode === "custom" ? state.feed.date === opt.date && state.feed.dateMode === "custom" : state.feed.dateMode === opt.mode;
-    const btn = el(
-      "button",
-      {
-        class: "chip" + (active ? " active" : ""),
-        type: "button",
-        role: "tab",
-        "aria-selected": active ? "true" : "false",
-        onClick: () => selectDate(opt.date, opt.mode),
-      },
-      [opt.label, el("span", { class: "count", text: String(opt.count) })]
-    );
-    container.appendChild(btn);
-  }
+  options.push({ value: ALL_DATES_VALUE, label: dateOptionLabel("전체", all.total) });
 
-  const input = $("date-input");
-  if (input) {
-    input.value = state.feed.date || "";
-    input.max = today;
-    const list = state.dates.list || [];
-    if (list.length) input.min = list[list.length - 1].date;
+  select.replaceChildren();
+  for (let i = 0; i < options.length; i++) {
+    select.appendChild(el("option", { value: options[i].value, text: options[i].label }));
+  }
+  const selected = state.feed.dateMode === "all" ? ALL_DATES_VALUE : state.feed.date || "";
+  if (selected) {
+    const exists = options.some((opt) => opt.value === selected);
+    if (!exists) select.appendChild(el("option", { value: selected, text: selected }));
+    select.value = selected;
   }
 }
 
-function renderCategoryChips() {
-  const container = $("category-chips");
+function renderCategoryTabs() {
+  const container = $("category-tabs");
   if (!container) return;
-  const totals = currentScopeTotals();
-  const options = [{ key: "", label: "전체", count: totals ? totals.total : null }];
+  const options = [{ key: "", label: "전체" }];
   const keys = Object.keys(CATEGORY_LABELS);
   for (let i = 0; i < keys.length; i++) {
-    const key = keys[i];
-    options.push({ key, label: CATEGORY_LABELS[key], count: totals && totals.categories ? Number(totals.categories[key]) || 0 : null });
+    options.push({ key: keys[i], label: CATEGORY_LABELS[keys[i]] });
   }
   container.replaceChildren();
   for (let i = 0; i < options.length; i++) {
     const opt = options[i];
     const active = state.feed.category === opt.key;
-    const children = [opt.label];
-    if (opt.count !== null) children.push(el("span", { class: "count", text: String(opt.count) }));
     container.appendChild(
       el(
         "button",
         {
-          class: "chip" + (active ? " active" : ""),
+          class: "cat-tab" + (active ? " active" : ""),
           type: "button",
           role: "tab",
           "aria-selected": active ? "true" : "false",
+          dataset: { category: opt.key || "all" },
           onClick: () => {
             state.feed.category = opt.key;
-            renderCategoryChips();
-            loadFeed(true);
+            renderCategoryTabs();
+            if (state.view === "feed") loadFeed(true);
           },
         },
-        children
+        [opt.label]
       )
     );
   }
@@ -278,8 +282,8 @@ function renderCategoryChips() {
 function selectDate(dateStr, mode) {
   state.feed.date = dateStr || "";
   state.feed.dateMode = mode;
-  renderDateChips();
-  renderCategoryChips();
+  renderDateSelect();
+  renderCategoryTabs();
   if (state.view === "feed") loadFeed(true);
 }
 
@@ -296,7 +300,7 @@ function updateFeedHeading() {
   if (summaryEl) {
     const bits = [];
     if (state.feed.date) bits.push(state.feed.date);
-    if (state.feed.category) bits.push(CATEGORY_LABELS[state.feed.category] || state.feed.category);
+    if (state.feed.category) bits.push(categoryLabel(state.feed.category));
     const totals = currentScopeTotals();
     if (totals) {
       const count = state.feed.category
@@ -321,13 +325,13 @@ async function loadDates() {
     }
     if (state.feed.dateMode === "today" && state.feed.date !== state.dates.today) {
       state.feed.date = state.dates.today;
-      renderDateChips();
-      renderCategoryChips();
+      renderDateSelect();
+      renderCategoryTabs();
       if (state.view === "feed") loadFeed(true);
       return;
     }
-    renderDateChips();
-    renderCategoryChips();
+    renderDateSelect();
+    renderCategoryTabs();
     updateFeedHeading();
   } catch (err) {
     // 날짜 인덱스를 못 불러와도 기사 목록은 그대로 동작한다.
@@ -433,8 +437,9 @@ function createCard(card, options) {
   // 1줄 메타: 번호 · 카테고리 · 출처 · 시간 · 무료/유료
   const metaChildren = [];
   if (options.rank) metaChildren.push(el("span", { class: "article-num", text: String(options.rank).padStart(2, "0") }));
-  if (card.category && CATEGORY_LABELS[card.category]) {
-    metaChildren.push(el("span", { class: "article-cat", text: CATEGORY_LABELS[card.category] }));
+  if (card.category) {
+    const label = categoryLabel(card.category);
+    if (label) metaChildren.push(el("span", { class: "article-cat", text: label }));
   }
   if (card.source && card.source.name) {
     metaChildren.push(el("span", { class: "meta-dot", text: "·" }));
@@ -1063,11 +1068,15 @@ function initEvents() {
     });
   }
 
-  const dateInput = $("date-input");
-  if (dateInput) {
-    dateInput.addEventListener("change", () => {
-      const value = dateInput.value;
+  const dateSelect = $("date-select");
+  if (dateSelect) {
+    dateSelect.addEventListener("change", () => {
+      const value = dateSelect.value;
       if (!value) return;
+      if (value === ALL_DATES_VALUE) {
+        selectDate("", "all");
+        return;
+      }
       let mode = "custom";
       if (value === state.dates.today) mode = "today";
       else if (value === state.dates.yesterday) mode = "yesterday";
@@ -1162,8 +1171,8 @@ function init() {
 
   initPushButton({ button: $("push-toggle"), onToast: showToast });
 
-  renderDateChips();
-  renderCategoryChips();
+  renderDateSelect();
+  renderCategoryTabs();
   onRouteChange();
   loadDates();
 }
