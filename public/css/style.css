@@ -333,6 +333,7 @@ html[data-theme="dark"] .detail-actions .copy-link-btn {
 }
 /* 원문 보기 — 주 액션 느낌이 살짝 나도록 진한 글자 */
 .card-btn.article-origin { color: var(--ink); font-weight: 600; }
+html[data-theme="dark"] .card-btn.article-origin { color: var(--ink); }
 .card-btn:hover,
 .card-btn:focus-visible,
 .article-more > summary:hover,
