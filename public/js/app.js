@@ -910,6 +910,16 @@ async function loadSearch(q) {
 // ---------------------------------------------------------------------------
 // 소스 & 상태
 // ---------------------------------------------------------------------------
+const OVERALL_STATUS_LABELS = { ok: "정상", degraded: "일부 지연", down: "점검 필요" };
+const CIRCUIT_STATE_LABELS = { CLOSED: "정상", OPEN: "오류", HALF_OPEN: "복구 중" };
+const RUN_STATUS_LABELS = { ok: "성공", partial: "부분 성공", failed: "실패" };
+
+function statusLabel(map, value, fallback) {
+  if (value === null || value === undefined || value === "") return fallback || "-";
+  const key = String(value);
+  return Object.prototype.hasOwnProperty.call(map, key) ? map[key] : key;
+}
+
 async function loadStatus() {
   const summaryEl = $("status-summary");
   const bodyEl = $("sources-body");
@@ -921,7 +931,7 @@ async function loadStatus() {
       summaryEl.replaceChildren(
         el("div", { class: "stat " + (data.status === "ok" ? "ok" : data.status === "down" ? "down" : "degraded") }, [
           el("span", { class: "muted small-text", text: "전체 상태" }),
-          el("strong", { text: String(data.status || "").toUpperCase() }),
+          el("strong", { text: statusLabel(OVERALL_STATUS_LABELS, data.status) }),
         ]),
         el("div", { class: "stat" }, [
           el("span", { class: "muted small-text", text: "누적 기사" }),
@@ -937,7 +947,7 @@ async function loadStatus() {
         ]),
         el("div", { class: "stat" }, [
           el("span", { class: "muted small-text", text: "마지막 배치" }),
-          el("strong", { class: "small-text", text: data.last_run && data.last_run.finished_at ? data.last_run.status + " · " + formatDateTime(data.last_run.finished_at) : "-" }),
+          el("strong", { class: "small-text", text: data.last_run && data.last_run.finished_at ? statusLabel(RUN_STATUS_LABELS, data.last_run.status) + " · " + formatDateTime(data.last_run.finished_at) : "-" }),
         ])
       );
     }
@@ -949,7 +959,7 @@ async function loadStatus() {
         bodyEl.appendChild(
           el("tr", {}, [
             el("td", { text: s.source_name || s.source_id || "" }),
-            el("td", { class: "state-" + (s.circuit_state || "CLOSED"), text: s.circuit_state || "" }),
+            el("td", { class: "state-" + (s.circuit_state || "CLOSED"), text: statusLabel(CIRCUIT_STATE_LABELS, s.circuit_state || "CLOSED") }),
             el("td", { text: String(s.consecutive_failures || 0) }),
             el("td", { text: s.last_success_at ? formatDateTime(s.last_success_at) : "-" }),
             el("td", { text: s.last_http_status !== null && s.last_http_status !== undefined ? String(s.last_http_status) : "-" }),

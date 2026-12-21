@@ -424,9 +424,9 @@ html[data-theme="dark"] .tag-btn:hover { color: var(--ink); background: rgba(255
 .sources-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
 .sources-table th, .sources-table td { text-align: left; padding: 8px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
 .sources-table th { color: var(--muted); font-weight: 600; white-space: nowrap; }
-.state-CLOSED { color: var(--good); font-weight: 700; }
-.state-OPEN { color: var(--bad); font-weight: 700; }
-.state-HALF_OPEN { color: var(--warn); font-weight: 700; }
+.state-CLOSED { color: var(--good); font-weight: 700; white-space: nowrap; }
+.state-OPEN { color: var(--bad); font-weight: 700; white-space: nowrap; }
+.state-HALF_OPEN { color: var(--warn); font-weight: 700; white-space: nowrap; }
 
 /* ---------- 토스트 / Turnstile / 메모 ---------- */
 .toast {

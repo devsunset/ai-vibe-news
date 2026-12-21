@@ -297,15 +297,87 @@ sources:
     enabled: true
     url: "https://blog.langchain.dev/rss/"
 
-  - id: meta_ai_blog
-    name: Meta AI Blog
+  # --- 국내 테크 블로그 (2026-12-21 HTTP 200 · feedparser 파싱·기사 1건 이상 검증) ---
+  - id: yozm_it
+    name: 요즘IT
     type: rss
     tier: 2
-    weight: 22
-    category: llm
+    weight: 20
+    category: coding
+    lang: ko
+    enabled: true
+    url: "https://yozm.wishket.com/magazine/feed/"
+
+  - id: kakao_tech
+    name: 카카오 테크 블로그
+    type: rss
+    tier: 2
+    weight: 19
+    category: coding
+    lang: ko
+    enabled: true
+    url: "https://tech.kakao.com/feed/"
+
+  - id: toss_tech
+    name: 토스 테크
+    type: rss
+    tier: 2
+    weight: 19
+    category: coding
+    lang: ko
+    enabled: true
+    url: "https://toss.tech/rss.xml"
+
+  # --- 글로벌 공식 블로그 / 릴리스 (2026-12-21 HTTP 200 · feedparser 파싱·기사 1건 이상 검증) ---
+  - id: cursor_changelog
+    name: Cursor Changelog
+    type: rss
+    tier: 2
+    weight: 24
+    category: coding
     lang: en
     enabled: true
-    url: "https://ai.meta.com/blog/rss/"
+    url: "https://cursor.com/changelog/rss.xml"
+
+  - id: ollama_blog
+    name: Ollama Blog
+    type: rss
+    tier: 2
+    weight: 21
+    category: local
+    lang: en
+    enabled: true
+    url: "https://ollama.com/blog/rss.xml"
+
+  - id: aws_ml_blog
+    name: AWS Machine Learning Blog
+    type: rss
+    tier: 2
+    weight: 20
+    category: infra
+    lang: en
+    enabled: true
+    url: "https://aws.amazon.com/blogs/machine-learning/feed/"
+
+  - id: gh_mcp_servers
+    name: MCP Servers Releases
+    type: github_releases
+    tier: 2
+    weight: 21
+    category: agent
+    lang: en
+    enabled: true
+    url: "https://github.com/modelcontextprotocol/servers/releases.atom"
+
+  - id: gh_vllm
+    name: vLLM Releases
+    type: github_releases
+    tier: 2
+    weight: 19
+    category: opensource
+    lang: en
+    enabled: true
+    url: "https://github.com/vllm-project/vllm/releases.atom"
 
   - id: simon_willison
     name: Simon Willison's Weblog
@@ -387,6 +459,60 @@ sources:
     lang: en
     enabled: true
     url: "https://news.google.com/rss/search?q=Anthropic+Claude+when:1d&hl=en-US&gl=US&ceid=US:en"
+
+  # Meta 공식 RSS(https://ai.meta.com/blog/rss/)가 XML 비정형으로 파싱 실패해
+  # Google News 피드로 교체 (2026-12-21 HTTP 200 · feedparser 파싱 성공).
+  # 라이브 D1 source_health 행을 그대로 재사용하려고 id(meta_ai_blog)는 유지.
+  - id: meta_ai_blog
+    name: Google News (Meta AI·Llama)
+    type: rss
+    tier: 3
+    weight: 20
+    category: llm
+    lang: en
+    enabled: true
+    url: "https://news.google.com/rss/search?q=%22Meta+AI%22+OR+%22Llama%22+when:2d&hl=en-US&gl=US&ceid=US:en"
+
+  # --- 국내 AI 미디어 / Google News 한국어 쿼리 (2026-12-21 검증) ---
+  - id: ai_times
+    name: AI타임스
+    type: rss
+    tier: 3
+    weight: 19
+    category: cases
+    lang: ko
+    enabled: true
+    url: "https://www.aitimes.com/rss/allArticle.xml"
+
+  - id: google_news_kr_vibe
+    name: Google News (국내 바이브 코딩·AI 코딩)
+    type: rss
+    tier: 3
+    weight: 20
+    category: coding
+    lang: ko
+    enabled: true
+    url: "https://news.google.com/rss/search?q=%22%EB%B0%94%EC%9D%B4%EB%B8%8C+%EC%BD%94%EB%94%A9%22+OR+%22AI+%EC%BD%94%EB%94%A9%22+OR+%22Claude+Code%22+OR+%22Cursor%22+when:2d&hl=ko&gl=KR&ceid=KR:ko"
+
+  - id: google_news_kr_local
+    name: Google News (국내 로컬 LLM·오픈소스 AI)
+    type: rss
+    tier: 3
+    weight: 18
+    category: local
+    lang: ko
+    enabled: true
+    url: "https://news.google.com/rss/search?q=%22%EB%A1%9C%EC%BB%AC+LLM%22+OR+%22%EC%98%A4%ED%94%88%EC%86%8C%EC%8A%A4+AI%22+when:2d&hl=ko&gl=KR&ceid=KR:ko"
+
+  - id: google_news_kr_security
+    name: Google News (국내 AI 보안·규제)
+    type: rss
+    tier: 3
+    weight: 19
+    category: security
+    lang: ko
+    enabled: true
+    url: "https://news.google.com/rss/search?q=%22AI+%EB%B3%B4%EC%95%88%22+OR+%22AI+%EA%B7%9C%EC%A0%9C%22+OR+%22%EC%9D%B8%EA%B3%B5%EC%A7%80%EB%8A%A5+%EA%B7%9C%EC%A0%9C%22+when:2d&hl=ko&gl=KR&ceid=KR:ko"
 
   # Reddit 공식 .rss 는 데이터센터 IP 에 429/403 을 자주 반환한다.
   # 필요 시 enabled: true 로 켜되 Circuit Breaker 가 3회 실패 시 자동 격리한다.

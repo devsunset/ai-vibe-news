@@ -340,5 +340,48 @@ class MiscTest(unittest.TestCase):
         self.assertEqual(to_iso8601(0), "1970-01-01T00:00:00Z")
 
 
+class SourceConfigTest(unittest.TestCase):
+    def _load_sources(self):
+        import yaml
+
+        cfg = yaml.safe_load((ROOT / "scripts" / "config" / "sources.yaml").read_text(encoding="utf-8"))
+        return cfg["sources"]
+
+    def test_sources_yaml_valid_unique_and_enabled(self):
+        sources = self._load_sources()
+        ids = [s["id"] for s in sources]
+        self.assertEqual(len(ids), len(set(ids)))
+        allowed = {"llm", "opensource", "coding", "agent", "infra", "local", "security", "cases"}
+        for s in sources:
+            self.assertIn(s["category"], allowed, s["id"])
+            self.assertIn(
+                s["type"],
+                {"rss", "atom", "github_releases", "hn_algolia", "hf_papers", "hf_models", "github_trending"},
+                s["id"],
+            )
+            if s["type"] not in {"hn_algolia", "hf_papers", "hf_models", "github_trending"}:
+                self.assertTrue(str(s.get("url") or "").startswith("https://"), s["id"])
+        enabled = [s for s in sources if s.get("enabled", True)]
+        self.assertGreaterEqual(len(enabled), 46)
+
+    def test_new_sources_and_meta_feed_replacement(self):
+        by_id = {s["id"]: s for s in self._load_sources()}
+        expected = {
+            "yozm_it": "coding", "kakao_tech": "coding", "toss_tech": "coding",
+            "cursor_changelog": "coding", "ollama_blog": "local", "aws_ml_blog": "infra",
+            "gh_mcp_servers": "agent", "gh_vllm": "opensource", "ai_times": "cases",
+            "google_news_kr_vibe": "coding", "google_news_kr_local": "local",
+            "google_news_kr_security": "security",
+        }
+        for sid, category in expected.items():
+            self.assertIn(sid, by_id)
+            self.assertTrue(by_id[sid].get("enabled", True), sid)
+            self.assertEqual(by_id[sid]["category"], category, sid)
+        meta = by_id["meta_ai_blog"]
+        self.assertIn("news.google.com/rss/search", meta["url"])
+        self.assertNotIn("ai.meta.com", meta["url"])
+        self.assertEqual(meta["category"], "llm")
+
+
 if __name__ == "__main__":
     unittest.main()
