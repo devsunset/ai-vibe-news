@@ -378,7 +378,7 @@ img, svg, canvas { max-width: 100%; }
   .feed-title { font-size: 1.34rem; }
   .feed-subtitle { font-size: 0.84rem; }
   .filters { gap: 6px; padding-bottom: 8px; }
-  .cat-tab { padding: 7px 6px 6px; font-size: 0.8rem; min-height: 36px; }
+  .cat-tab { padding: 7px 5px 6px; font-size: 0.78rem; min-height: 36px; }
   .filter-controls {
     grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
     gap: 6px; justify-content: stretch;
