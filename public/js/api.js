@@ -164,6 +164,11 @@ export async function getHealth() {
   return requestJson("/api/health");
 }
 
+// 자체 원문 번역 — 서버가 원문을 읽어 한국어로 번역한 결과(문단 배열)를 돌려준다.
+export async function translateArticle(articleId) {
+  return requestJson("/api/translate?id=" + encodeURIComponent(articleId), { cache: "no-store" });
+}
+
 // ---------------------------------------------------------------------------
 // 사용자 인증 · 클라우드 북마크 · 관리자 상태
 // ---------------------------------------------------------------------------

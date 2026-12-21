@@ -10,6 +10,7 @@ const RULES = {
   "/api/vote": { name: "vote", limit: 10, window: 60 },
   "/api/push": { name: "push", limit: 20, window: 300 },
   "/api/search": { name: "search", limit: 60, window: 60 },
+  "/api/translate": { name: "translate", limit: 30, window: 60 },
   "/api/auth/login": { name: "login", limit: 20, window: 60 },
   "/api/auth/register": { name: "register", limit: 10, window: 300 },
   "/api/bookmarks": { name: "bookmarks", limit: 120, window: 60 },

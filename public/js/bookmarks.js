@@ -2,7 +2,7 @@
 //  * 로그인 시 기존 localStorage 북마크를 서버에 자동 병합(POST article_ids) 후 서버 기준으로 재동기화
 //  * 로그인 상태의 토글·삭제는 서버 API(POST/DELETE /api/bookmarks)를 즉시 호출한다
 //  * 로그아웃 시 로컬 북마크 상태를 초기화한다 (다음 사용자에게 이전 계정 북마크가 남지 않게)
-import { fetchBookmarks, mergeBookmarksApi, addBookmarkApi, deleteBookmarkApi } from "./api.js?v=1.0.1";
+import { fetchBookmarks, mergeBookmarksApi, addBookmarkApi, deleteBookmarkApi } from "./api.js?v=1.0.0";
 
 const STORAGE_KEY = "aivn_bookmarks_v1";
 const CHANGE_EVENT = "aivn:bookmarks-changed";
@@ -65,6 +65,9 @@ function entryFromCard(card, previous) {
     savedAt: card.bookmarked_at || card.savedAt || new Date().toISOString(),
     published_at: card.published_at || (previous && previous.published_at) || "",
     pricing_tier: card.pricing_tier || (previous && previous.pricing_tier) || "",
+    // 북마크 화면 '인기순' 정렬용 — 서버 북마크 카드/피드 카드에서 함께 보존한다.
+    votes: Number(card.votes) || (previous && Number(previous.votes)) || 0,
+    score: Number(card.score) || (previous && Number(previous.score)) || 0,
   };
 }
 

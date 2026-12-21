@@ -18,7 +18,8 @@ import {
   CATEGORY_LABELS,
   normalizeCategoryKey,
   PRICING_LABELS,
-} from "./api.js?v=1.0.1";
+  translateArticle,
+} from "./api.js?v=1.0.0";
 import {
   getBookmarks,
   isBookmarked,
@@ -31,8 +32,8 @@ import {
   setBookmarkRemote,
   syncBookmarksWithServer,
   clearLocalBookmarks,
-} from "./bookmarks.js?v=1.0.1";
-import { initPushButton } from "./push.js?v=1.0.1";
+} from "./bookmarks.js?v=1.0.0";
+import { initPushButton } from "./push.js?v=1.0.0";
 
 const THEME_KEY = "aivn_theme";
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
@@ -75,8 +76,22 @@ const state = {
   },
   calendar: {
     open: false,
+    scope: "feed",
     year: 0,
     month: 0,
+  },
+  // 북마크 화면 필터 — 기본은 '전체 보기'(날짜 제한 없음) + 최신순
+  bookmarks: {
+    category: "",
+    date: "",
+    dateMode: "all",
+    sort: "latest",
+  },
+  translateModal: {
+    open: false,
+    seq: 0,
+    card: null,
+    trigger: null,
   },
   turnstileSiteKey: null,
   turnstileScriptPromise: null,
@@ -230,26 +245,84 @@ function currentScopeTotals() {
 }
 
 // ---------------------------------------------------------------------------
-// 날짜 선택: 네이티브 select 대신 커스텀 달력 팝오버
+// 날짜 선택: 네이티브 select 대신 커스텀 달력 팝오버 (메인 피드 · 북마크 공용)
 // ---------------------------------------------------------------------------
-function dateTotal(dateStr) {
+const CALENDAR_IDS = {
+  feed: {
+    picker: "date-picker",
+    trigger: "date-trigger",
+    triggerLabel: "date-trigger-label",
+    popover: "date-popover",
+    prev: "cal-prev",
+    next: "cal-next",
+    title: "cal-title",
+    today: "cal-today",
+    yesterday: "cal-yesterday",
+    all: "cal-all",
+    grid: "cal-grid",
+    tabsWrap: "category-tabs-wrap",
+    tabs: "category-tabs",
+  },
+  bookmarks: {
+    picker: "bm-date-picker",
+    trigger: "bm-date-trigger",
+    triggerLabel: "bm-date-trigger-label",
+    popover: "bm-date-popover",
+    prev: "bm-cal-prev",
+    next: "bm-cal-next",
+    title: "bm-cal-title",
+    today: "bm-cal-today",
+    yesterday: "bm-cal-yesterday",
+    all: "bm-cal-all",
+    grid: "bm-cal-grid",
+    tabsWrap: "bm-category-tabs-wrap",
+    tabs: "bm-category-tabs",
+  },
+};
+
+function normalizeCalendarScope(scope) {
+  return scope === "bookmarks" ? "bookmarks" : "feed";
+}
+
+function dateFilterState(scope) {
+  return normalizeCalendarScope(scope) === "bookmarks" ? state.bookmarks : state.feed;
+}
+
+// 북마크 entry 의 published_at 을 KST 날짜 문자열(YYYY-MM-DD)로 바꾼다.
+function bookmarkDateKey(entry) {
+  const parsed = Date.parse(entry && entry.published_at ? entry.published_at : "");
+  return Number.isNaN(parsed) ? "" : kstDateString(parsed);
+}
+
+function dateTotal(dateStr, scope) {
+  if (normalizeCalendarScope(scope) === "bookmarks") {
+    const list = getBookmarks();
+    let n = 0;
+    for (let i = 0; i < list.length; i++) {
+      if (bookmarkDateKey(list[i]) === dateStr) n += 1;
+    }
+    return n;
+  }
   const entry = dateEntry(dateStr);
   return entry ? Number(entry.total) || 0 : 0;
 }
 
-function renderDateTrigger() {
-  const label = $("date-trigger-label");
+function renderDateTrigger(scope) {
+  const targetScope = normalizeCalendarScope(scope);
+  const label = $(CALENDAR_IDS[targetScope].triggerLabel);
   if (!label) return;
-  const mode = state.feed.dateMode;
-  const date = state.feed.date || "";
+  const filter = dateFilterState(targetScope);
+  const mode = filter.dateMode;
+  const date = filter.date || "";
   let text = "";
   if (mode === "all" || !date) {
-    text = "📅 전체 (" + allDateTotals().total + ")";
+    const total = targetScope === "bookmarks" ? getBookmarks().length : allDateTotals().total;
+    text = "📅 전체 (" + total + ")";
   } else {
     let prefix = "";
     if (date === state.dates.today) prefix = "오늘 · ";
     else if (date === state.dates.yesterday) prefix = "어제 · ";
-    text = "📅 " + prefix + date + " (" + dateTotal(date) + ")";
+    text = "📅 " + prefix + date + " (" + dateTotal(date, targetScope) + ")";
   }
   label.textContent = text;
   label.title = text;
@@ -264,9 +337,12 @@ function dateKeyOf(year, month, day) {
 }
 
 function renderCalendar() {
-  const grid = $("cal-grid");
-  const title = $("cal-title");
+  const scope = normalizeCalendarScope(state.calendar.scope);
+  const ids = CALENDAR_IDS[scope];
+  const grid = $(ids.grid);
+  const title = $(ids.title);
   if (!grid || !title) return;
+  const filter = dateFilterState(scope);
   const year = state.calendar.year;
   const month = state.calendar.month;
   title.textContent = year + "년 " + (month + 1) + "월";
@@ -276,10 +352,10 @@ function renderCalendar() {
   const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
   for (let i = 0; i < firstWeekday; i++) grid.appendChild(el("span", { class: "cal-blank", "aria-hidden": "true" }));
 
-  const selected = state.feed.dateMode === "all" ? "" : state.feed.date || "";
+  const selected = filter.dateMode === "all" ? "" : filter.date || "";
   for (let day = 1; day <= daysInMonth; day++) {
     const key = dateKeyOf(year, month, day);
-    const count = dateTotal(key);
+    const count = dateTotal(key, scope);
     const isToday = key === state.dates.today;
     const isSelected = key === selected;
     const classes = ["cal-day"];
@@ -287,7 +363,7 @@ function renderCalendar() {
     if (isToday) classes.push("is-today");
     if (isSelected) classes.push("is-selected");
     const dateLabel = year + "년 " + (month + 1) + "월 " + day + "일";
-    const countLabel = count > 0 ? "기사 " + count + "건" : "기사 없음";
+    const countLabel = count > 0 ? (scope === "bookmarks" ? "북마크 " : "기사 ") + count + "건" : "없음";
     // 셀 안에는 날짜 숫자만 표시하고, 기사가 있는 날은 아래에 작은 점(dot) 하나만 찍는다.
     // 정확한 건수는 aria-label/title(접근성·툴팁)과 상단 트리거 라벨에 그대로 남긴다.
     const cellChildren = [el("span", { class: "cal-day-num", text: String(day) })];
@@ -309,7 +385,7 @@ function renderCalendar() {
             if (key === state.dates.today) mode = "today";
             else if (key === state.dates.yesterday) mode = "yesterday";
             closeCalendar();
-            selectDate(key, mode);
+            selectDate(key, mode, scope);
           },
         },
         cellChildren
@@ -320,7 +396,8 @@ function renderCalendar() {
 
 // 모바일을 포함해 팝오버가 뷰포트 밖으로 나가지 않도록 가로 위치를 보정한다.
 function positionCalendarPopover() {
-  const popover = $("date-popover");
+  const scope = normalizeCalendarScope(state.calendar.scope);
+  const popover = $(CALENDAR_IDS[scope].popover);
   if (!popover || popover.classList.contains("hidden")) return;
   popover.style.left = "0px";
   const rect = popover.getBoundingClientRect();
@@ -331,15 +408,27 @@ function positionCalendarPopover() {
   popover.style.left = Math.round(shift) + "px";
 }
 
-function openCalendar() {
-  const popover = $("date-popover");
-  const trigger = $("date-trigger");
+function openCalendar(scope) {
+  const targetScope = normalizeCalendarScope(scope || state.calendar.scope);
+  const ids = CALENDAR_IDS[targetScope];
+  const popover = $(ids.popover);
+  const trigger = $(ids.trigger);
   if (!popover || !trigger) return;
-  const base = state.feed.date && state.feed.dateMode !== "all" ? state.feed.date : state.dates.today;
+  // 다른 스코프의 팝오버가 열려 있으면 먼저 닫는다.
+  if (state.calendar.open) {
+    const prevIds = CALENDAR_IDS[normalizeCalendarScope(state.calendar.scope)];
+    const prevPopover = $(prevIds.popover);
+    const prevTrigger = $(prevIds.trigger);
+    if (prevPopover && prevPopover !== popover) prevPopover.classList.add("hidden");
+    if (prevTrigger && prevTrigger !== trigger) prevTrigger.setAttribute("aria-expanded", "false");
+  }
+  const filter = dateFilterState(targetScope);
+  const base = filter.date && filter.dateMode !== "all" ? filter.date : state.dates.today;
   const m = /^(\d{4})-(\d{2})-\d{2}$/.exec(base || "");
   const now = new Date(Date.now() + KST_OFFSET_MS);
   state.calendar.year = m ? Number(m[1]) : now.getUTCFullYear();
   state.calendar.month = m ? Number(m[2]) - 1 : now.getUTCMonth();
+  state.calendar.scope = targetScope;
   state.calendar.open = true;
   renderCalendar();
   popover.classList.remove("hidden");
@@ -348,18 +437,28 @@ function openCalendar() {
 }
 
 function closeCalendar() {
-  const popover = $("date-popover");
-  const trigger = $("date-trigger");
-  if (!popover || popover.classList.contains("hidden")) return;
-  popover.classList.add("hidden");
-  state.calendar.open = false;
+  const scope = normalizeCalendarScope(state.calendar.scope);
+  const ids = CALENDAR_IDS[scope];
+  const popover = $(ids.popover);
+  const trigger = $(ids.trigger);
+  if (popover) popover.classList.add("hidden");
   if (trigger) trigger.setAttribute("aria-expanded", "false");
+  state.calendar.open = false;
 }
 
-function toggleCalendar() {
-  const popover = $("date-popover");
-  if (popover && !popover.classList.contains("hidden")) closeCalendar();
-  else openCalendar();
+function toggleCalendar(scope) {
+  const targetScope = normalizeCalendarScope(scope);
+  const popover = $(CALENDAR_IDS[targetScope].popover);
+  if (
+    popover &&
+    !popover.classList.contains("hidden") &&
+    normalizeCalendarScope(state.calendar.scope) === targetScope &&
+    state.calendar.open
+  ) {
+    closeCalendar();
+  } else {
+    openCalendar(targetScope);
+  }
 }
 
 function shiftCalendarMonth(delta) {
@@ -369,10 +468,49 @@ function shiftCalendarMonth(delta) {
   renderCalendar();
 }
 
+// 한 스코프(feed | bookmarks)의 날짜 트리거·달력 팝오버 이벤트를 연결한다.
+function bindDatePicker(scope) {
+  const ids = CALENDAR_IDS[scope];
+  const trigger = $(ids.trigger);
+  if (trigger) {
+    trigger.addEventListener("click", (event) => {
+      event.stopPropagation();
+      toggleCalendar(scope);
+    });
+  }
+  const prev = $(ids.prev);
+  if (prev) prev.addEventListener("click", () => shiftCalendarMonth(-1));
+  const next = $(ids.next);
+  if (next) next.addEventListener("click", () => shiftCalendarMonth(1));
+  const todayBtn = $(ids.today);
+  if (todayBtn) {
+    todayBtn.addEventListener("click", () => {
+      closeCalendar();
+      selectDate(state.dates.today, "today", scope);
+    });
+  }
+  const yesterdayBtn = $(ids.yesterday);
+  if (yesterdayBtn) {
+    yesterdayBtn.addEventListener("click", () => {
+      closeCalendar();
+      selectDate(state.dates.yesterday, "yesterday", scope);
+    });
+  }
+  const allBtn = $(ids.all);
+  if (allBtn) {
+    allBtn.addEventListener("click", () => {
+      closeCalendar();
+      selectDate("", "all", scope);
+    });
+  }
+}
+
 // 탭이 가로로 넘칠 때만 오른쪽 끝 페이드 힌트를 보여준다(끝까지 스크롤하면 사라짐).
-function updateCategoryTabFade() {
-  const wrap = $("category-tabs-wrap");
-  const container = $("category-tabs");
+function updateCategoryTabFade(scope) {
+  const targetScope = normalizeCalendarScope(scope);
+  const ids = CALENDAR_IDS[targetScope];
+  const wrap = $(ids.tabsWrap);
+  const container = $(ids.tabs);
   if (!wrap || !container) return;
   const scrollable = container.scrollWidth - container.clientWidth > 2;
   const atEnd = container.scrollLeft + container.clientWidth >= container.scrollWidth - 2;
@@ -380,14 +518,28 @@ function updateCategoryTabFade() {
   wrap.classList.toggle("at-end", !scrollable || atEnd);
 }
 
-function renderCategoryTabs() {
-  const container = $("category-tabs");
-  if (!container) return;
+function categoryTabOptions() {
   const options = [{ key: "", label: "전체" }];
   const keys = Object.keys(CATEGORY_LABELS);
   for (let i = 0; i < keys.length; i++) {
     options.push({ key: keys[i], label: CATEGORY_LABELS[keys[i]] });
   }
+  return options;
+}
+
+// 선택된 탭이 화면 밖이면 가로 스크롤만 최소한으로 움직여 보이게 한다(세로 스크롤 유발 금지).
+function revealActiveCategoryTab(container, activeButton) {
+  if (!container || !activeButton) return;
+  const left = activeButton.offsetLeft;
+  const right = left + activeButton.offsetWidth;
+  if (left < container.scrollLeft) container.scrollLeft = Math.max(0, left - 8);
+  else if (right > container.scrollLeft + container.clientWidth) container.scrollLeft = right - container.clientWidth + 8;
+}
+
+function renderCategoryTabs() {
+  const container = $("category-tabs");
+  if (!container) return;
+  const options = categoryTabOptions();
   container.replaceChildren();
   let activeButton = null;
   for (let i = 0; i < options.length; i++) {
@@ -412,20 +564,59 @@ function renderCategoryTabs() {
     if (active) activeButton = button;
     container.appendChild(button);
   }
-  // 선택된 탭이 화면 밖이면 가로 스크롤만 최소한으로 움직여 보이게 한다(세로 스크롤 유발 금지).
-  if (activeButton) {
-    const left = activeButton.offsetLeft;
-    const right = left + activeButton.offsetWidth;
-    if (left < container.scrollLeft) container.scrollLeft = Math.max(0, left - 8);
-    else if (right > container.scrollLeft + container.clientWidth) container.scrollLeft = right - container.clientWidth + 8;
-  }
-  updateCategoryTabFade();
+  revealActiveCategoryTab(container, activeButton);
+  updateCategoryTabFade("feed");
 }
 
-function selectDate(dateStr, mode) {
-  state.feed.date = dateStr || "";
-  state.feed.dateMode = mode;
-  renderDateTrigger();
+// 북마크 화면 카테고리 탭: 현재 날짜 필터 범위 안의 북마크 건수를 함께 표시한다.
+function renderBookmarksCategoryTabs() {
+  const container = $("bm-category-tabs");
+  if (!container) return;
+  const scopeList = filterBookmarksByDate(getBookmarks());
+  const counts = {};
+  for (let i = 0; i < scopeList.length; i++) {
+    const key = normalizeCategoryKey(scopeList[i].category || "", "");
+    if (key) counts[key] = (counts[key] || 0) + 1;
+  }
+  const options = categoryTabOptions();
+  container.replaceChildren();
+  let activeButton = null;
+  for (let i = 0; i < options.length; i++) {
+    const opt = options[i];
+    const active = state.bookmarks.category === opt.key;
+    const count = opt.key ? Number(counts[opt.key]) || 0 : scopeList.length;
+    const button = el(
+      "button",
+      {
+        class: "cat-tab" + (active ? " active" : "") + (count === 0 ? " is-empty" : ""),
+        type: "button",
+        role: "tab",
+        "aria-selected": active ? "true" : "false",
+        dataset: { category: opt.key || "all" },
+        onClick: () => {
+          state.bookmarks.category = opt.key;
+          renderBookmarks();
+        },
+      },
+      [opt.label, el("span", { class: "cat-count", text: String(count), "aria-hidden": "true" })]
+    );
+    if (active) activeButton = button;
+    container.appendChild(button);
+  }
+  revealActiveCategoryTab(container, activeButton);
+  updateCategoryTabFade("bookmarks");
+}
+
+function selectDate(dateStr, mode, scope) {
+  const targetScope = normalizeCalendarScope(scope);
+  const filter = dateFilterState(targetScope);
+  filter.date = dateStr || "";
+  filter.dateMode = mode;
+  if (targetScope === "bookmarks") {
+    renderBookmarks();
+    return;
+  }
+  renderDateTrigger("feed");
   renderCategoryTabs();
   if (state.view === "feed") loadFeed(true);
 }
@@ -468,14 +659,18 @@ async function loadDates() {
     }
     if (state.feed.dateMode === "today" && state.feed.date !== state.dates.today) {
       state.feed.date = state.dates.today;
-      renderDateTrigger();
+      renderDateTrigger("feed");
       renderCategoryTabs();
+      renderDateTrigger("bookmarks");
       if (state.view === "feed") loadFeed(true);
+      else if (state.view === "bookmarks") renderBookmarks();
       return;
     }
-    renderDateTrigger();
+    renderDateTrigger("feed");
     renderCategoryTabs();
+    renderDateTrigger("bookmarks");
     updateFeedHeading();
+    if (state.view === "bookmarks") renderBookmarks();
     if (state.calendar.open) {
       renderCalendar();
       positionCalendarPopover();
@@ -619,24 +814,29 @@ function createCard(card, options) {
   // 2~3줄 핵심 요약
   const summaryList = lines.length ? el("ul", { class: "article-summary" }, lines.map((line) => el("li", { text: line }))) : null;
 
+  // '왜 중요할까' — 해당 기사의 핵심 한 줄이므로 '더 보기' 안에 숨기지 않고 본문에 항상 노출한다.
+  const whyBox = summary.why_it_matters
+    ? el("div", { class: "article-why" }, [
+        el("strong", { class: "article-why-label", text: "왜 중요할까" }),
+        el("span", { class: "article-why-text", text: summary.why_it_matters }),
+      ])
+    : null;
+
   // 원문 링크 · 원문 번역(외국어 원문일 때만) · 북마크 (항상 노출)
   const originLink = href
     ? el("a", { class: "card-btn article-origin", href, target: "_blank", rel: "noopener noreferrer", text: "원문 보기 ↗" })
     : null;
-  const translateHref =
-    href && isForeignArticle(card)
-      ? "https://translate.google.com/translate?sl=auto&tl=ko&u=" + encodeURIComponent(href)
-      : null;
-  const translateLink = translateHref
-    ? el("a", {
-        class: "card-btn article-translate",
-        href: translateHref,
-        target: "_blank",
-        rel: "noopener noreferrer",
-        text: "원문 번역 ↗",
-        title: "구글 번역으로 한국어 번역 보기",
-      })
-    : null;
+  // 자체 원문 번역 모달 버튼 — 외국어 원문 기사일 때만 노출
+  let translateBtn = null;
+  if (href && isForeignArticle(card)) {
+    translateBtn = el("button", {
+      class: "card-btn article-translate",
+      type: "button",
+      text: "원문 번역",
+      title: "이 기사의 원문을 한국어로 번역해 보기",
+      onClick: () => openTranslateModal(card, translateBtn),
+    });
+  }
 
   const initiallySaved = isBookmarked(card.id);
   const bookmarkBtn = el("button", {
@@ -665,11 +865,9 @@ function createCard(card, options) {
     },
   });
 
-  // 접기/펼치기 상세: 왜 중요할까 · 바로 해볼 것 · 원문 제목 · 스니펫 · 관련 출처 · 태그 · 투표/복사
+  // 접기/펼치기 상세: 바로 해볼 것 · 원문 제목 · 스니펫 · 관련 출처 · 태그 · 투표/복사
+  //  ('왜 중요할까'는 카드 본문에 항상 노출하므로 여기서는 제외한다)
   const detailParts = [];
-  if (summary.why_it_matters) {
-    detailParts.push(el("p", { class: "detail-para" }, [el("strong", { text: "왜 중요할까" }), summary.why_it_matters]));
-  }
   if (summary.action_tip) {
     detailParts.push(el("p", { class: "detail-para" }, [el("strong", { text: "바로 해볼 것" }), summary.action_tip]));
   }
@@ -742,9 +940,9 @@ function createCard(card, options) {
   ]);
 
   // 카드 하단 액션: 좌측 그룹(원문 보기 · 원문 번역 · 북마크) + 우측(더 보기) — 같은 32px 기준선으로 정렬
-  const actionsLeft = el("div", { class: "card-actions-left" }, [originLink, translateLink, bookmarkBtn]);
+  const actionsLeft = el("div", { class: "card-actions-left" }, [originLink, translateBtn, bookmarkBtn]);
   const foot = el("div", { class: "card-actions" }, [actionsLeft, moreBox]);
-  const children = [meta, title, summaryList, foot];
+  const children = [meta, title, summaryList, whyBox, foot];
   return el("article", { class: "article-item" }, children);
 }
 
@@ -1012,14 +1210,14 @@ const AUTH_MODE_COPY = {
   login: {
     title: "로그인",
     submit: "로그인",
-    hint: "로그인하면 이 기기의 북마크가 계정에 자동으로 병합·동기화됩니다.",
+    hint: "로그인하면 이 기기의 북마크가 자동 동기화됩니다.",
     autocomplete: "current-password",
     placeholder: "비밀번호",
   },
   register: {
     title: "회원가입",
     submit: "회원가입",
-    hint: "가입 즉시 로그인되며, 이 기기에 저장된 북마크가 계정으로 병합됩니다.",
+    hint: "가입 즉시 이 기기의 북마크가 계정에 동기화됩니다.",
     autocomplete: "new-password",
     placeholder: "비밀번호 (6자 이상)",
   },
@@ -1319,19 +1517,80 @@ async function loadStatus() {
 }
 
 // ---------------------------------------------------------------------------
-// 북마크
+// 북마크 화면 필터 — 기본 날짜 필터는 '전체 보기', 카테고리·날짜·정렬 조합으로 즉시 필터링
 // ---------------------------------------------------------------------------
+function filterBookmarksByDate(list) {
+  const filter = state.bookmarks;
+  if (filter.dateMode === "all" || !filter.date) return list.slice();
+  return list.filter((entry) => bookmarkDateKey(entry) === filter.date);
+}
+
+function bookmarkTimestamp(entry) {
+  const published = Date.parse(entry && entry.published_at ? entry.published_at : "");
+  if (!Number.isNaN(published)) return published;
+  const saved = Date.parse(entry && entry.savedAt ? entry.savedAt : "");
+  return Number.isNaN(saved) ? 0 : saved;
+}
+
+function filterAndSortBookmarks(list) {
+  let filtered = filterBookmarksByDate(list);
+  if (state.bookmarks.category) {
+    const category = state.bookmarks.category;
+    filtered = filtered.filter((entry) => normalizeCategoryKey(entry.category || "", "") === category);
+  }
+  const sorted = filtered.slice();
+  if (state.bookmarks.sort === "trending") {
+    sorted.sort((a, b) => {
+      const voteDiff = (Number(b.votes) || 0) - (Number(a.votes) || 0);
+      if (voteDiff) return voteDiff;
+      const scoreDiff = (Number(b.score) || 0) - (Number(a.score) || 0);
+      if (scoreDiff) return scoreDiff;
+      return bookmarkTimestamp(b) - bookmarkTimestamp(a);
+    });
+  } else {
+    sorted.sort((a, b) => bookmarkTimestamp(b) - bookmarkTimestamp(a));
+  }
+  return sorted;
+}
+
+function renderBookmarksSummary(total, shown) {
+  const summaryEl = $("bookmarks-summary");
+  if (!summaryEl) return;
+  const bits = [];
+  if (state.bookmarks.category) bits.push(categoryLabel(state.bookmarks.category));
+  if (state.bookmarks.date && state.bookmarks.dateMode !== "all") bits.push(state.bookmarks.date);
+  bits.push(state.bookmarks.sort === "trending" ? "인기순" : "최신순");
+  const countText = total === 0 ? "0건" : shown === total ? total + "건" : shown + " / " + total + "건 표시";
+  summaryEl.textContent = bits.concat(countText).join(" · ");
+}
+
 function renderBookmarks() {
   const container = $("bookmarks-list");
   if (!container) return;
-  const list = getBookmarks();
+  const all = getBookmarks();
+  // 필터 UI(카테고리 탭 건수 · 날짜 트리거 · 요약)를 먼저 현재 상태로 갱신한다.
+  renderBookmarksCategoryTabs();
+  renderDateTrigger("bookmarks");
+  const visible = filterAndSortBookmarks(all);
+  renderBookmarksSummary(all.length, visible.length);
+  if (state.calendar.open && normalizeCalendarScope(state.calendar.scope) === "bookmarks") renderCalendar();
+
   container.replaceChildren();
-  if (!list.length) {
+  if (!all.length) {
     container.appendChild(el("p", { class: "empty-note", text: "저장한 기사가 없습니다. 기사의 '북마크'를 눌러 저장할 수 있습니다." }));
     return;
   }
-  for (let i = 0; i < list.length; i++) {
-    const entry = list[i];
+  if (!visible.length) {
+    container.appendChild(
+      el("p", {
+        class: "empty-note",
+        text: "선택한 카테고리·날짜에 해당하는 북마크가 없습니다. 다른 필터를 고르거나 날짜를 '전체 보기'로 바꾸어 보세요.",
+      })
+    );
+    return;
+  }
+  for (let i = 0; i < visible.length; i++) {
+    const entry = visible[i];
     const card = {
       id: entry.id,
       title_ko: entry.title_ko,
@@ -1381,6 +1640,195 @@ function renderBookmarks() {
     node.appendChild(el("div", { class: "note-wrap" }, [note, removeBtn]));
     container.appendChild(node);
   }
+}
+
+// ---------------------------------------------------------------------------
+// 원문 번역 모달 (자체 /api/translate)
+// ---------------------------------------------------------------------------
+function renderTranslateMeta(card, data) {
+  const meta = $("translate-meta");
+  if (!meta) return;
+  meta.replaceChildren();
+  if (!card) return;
+  const originHref =
+    safeHttpsUrl(data && data.resolved_url) || safeHttpsUrl(card.url) || null;
+  const title = (data && data.title_ko) || card.title_ko || card.title_orig || "(제목 없음)";
+  const origTitle = (data && data.title_orig) || card.title_orig || "";
+  const sourceName =
+    (data && data.source_name) || (card.source && card.source.name) || "";
+  const rows = [el("div", { class: "translate-origin-title", text: title })];
+  if (origTitle && origTitle !== title) rows.push(el("div", { class: "translate-origin-orig", text: origTitle }));
+  const sub = [];
+  if (sourceName) sub.push(el("span", { text: sourceName }));
+  if (sourceName && originHref) sub.push(el("span", { class: "meta-dot", text: "·" }));
+  if (originHref) {
+    sub.push(el("a", { href: originHref, target: "_blank", rel: "noopener noreferrer", text: "원문 보기 ↗" }));
+  }
+  if (sub.length) rows.push(el("div", { class: "translate-origin-sub" }, sub));
+  meta.replaceChildren.apply(meta, rows);
+}
+
+function renderTranslateLoading() {
+  const body = $("translate-body");
+  if (!body) return;
+  const box = el("div", { class: "translate-loading" }, [
+    el("p", { class: "translate-loading-text", text: "원문을 불러와 한국어로 번역하는 중입니다…" }),
+    el("span", { class: "skeleton-line" }),
+    el("span", { class: "skeleton-line" }),
+    el("span", { class: "skeleton-line short" }),
+    el("span", { class: "skeleton-line" }),
+    el("span", { class: "skeleton-line short" }),
+  ]);
+  body.replaceChildren(box);
+  body.scrollTop = 0;
+}
+
+function translateFallbackReasonText(reason) {
+  const map = {
+    google_news_unresolved: "원문이 Google News 경유 링크라 실제 기사 주소를 확인하지 못했습니다.",
+    unsupported_url: "원문 주소를 열 수 없습니다.",
+    too_short: "원문 사이트에서 본문을 충분히 읽지 못했습니다.",
+    translate_failed: "번역 결과를 받지 못했습니다.",
+  };
+  if (reason && map[reason]) return map[reason];
+  return "원문 사이트에 접근하지 못했습니다(유료·로그인·접근 차단·스크립트 전용 페이지 등).";
+}
+
+function renderTranslateResult(data) {
+  const body = $("translate-body");
+  if (!body) return;
+  body.replaceChildren();
+  if (data.fallback) {
+    const parts = [el("p", { class: "translate-fallback-note", text: translateFallbackReasonText(data.fallback_reason) })];
+    const summary = data.summary || {};
+    const lines = Array.isArray(summary.summary_3lines) ? summary.summary_3lines : [];
+    const summaryParts = [];
+    if (lines.length) {
+      summaryParts.push(el("ul", { class: "translate-summary-list" }, lines.map((line) => el("li", { text: line }))));
+    }
+    if (summary.why_it_matters) {
+      summaryParts.push(el("p", { class: "translate-summary-para" }, [el("strong", { text: "왜 중요할까" }), summary.why_it_matters]));
+    }
+    if (summary.action_tip) {
+      summaryParts.push(el("p", { class: "translate-summary-para" }, [el("strong", { text: "바로 해볼 것" }), summary.action_tip]));
+    }
+    if (summaryParts.length) {
+      parts.push(
+        el("div", { class: "translate-fallback-summary" }, [
+          el("h3", { class: "translate-subtitle", text: "저장된 핵심 요약" }),
+        ].concat(summaryParts))
+      );
+    }
+    const links = [];
+    const papago = safeHttpsUrl(data.papago_url);
+    if (papago) {
+      links.push(
+        el("a", {
+          class: "btn ghost small",
+          href: papago,
+          target: "_blank",
+          rel: "noopener noreferrer",
+          text: "파파고에서 번역해 보기 ↗",
+        })
+      );
+    }
+    const origin = safeHttpsUrl(data.resolved_url) || safeHttpsUrl(data.url);
+    if (origin) {
+      links.push(
+        el("a", {
+          class: "btn ghost small",
+          href: origin,
+          target: "_blank",
+          rel: "noopener noreferrer",
+          text: "원문 보기 ↗",
+        })
+      );
+    }
+    if (links.length) parts.push(el("div", { class: "translate-fallback-links" }, links));
+    body.appendChild(el("div", { class: "translate-fallback" }, parts));
+    return;
+  }
+  const paragraphs = Array.isArray(data.translated_paragraphs) ? data.translated_paragraphs : [];
+  if (!paragraphs.length) {
+    body.appendChild(el("p", { class: "empty-note", text: "번역 결과가 비어 있습니다. 잠시 후 다시 시도해 주세요." }));
+    return;
+  }
+  for (let i = 0; i < paragraphs.length; i++) {
+    body.appendChild(el("p", { class: "translate-para", text: paragraphs[i] }));
+  }
+  body.appendChild(
+    el("p", { class: "translate-disclaimer", text: "AI가 번역한 참고용 번역문입니다. 정확한 내용은 원문에서 확인하세요." })
+  );
+}
+
+function renderTranslateError(message) {
+  const body = $("translate-body");
+  if (!body) return;
+  const card = state.translateModal.card;
+  const retry = el("button", {
+    class: "btn ghost small",
+    type: "button",
+    text: "다시 시도",
+    onClick: () => loadTranslateTranslation(card),
+  });
+  body.replaceChildren(
+    el("div", { class: "translate-error" }, [
+      el("p", { class: "translate-fallback-note", text: message || "번역을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요." }),
+      el("div", { class: "translate-fallback-links" }, [retry]),
+    ])
+  );
+}
+
+async function loadTranslateTranslation(card, seq) {
+  const modal = $("translate-modal");
+  if (!modal || !card || !card.id) return;
+  const requestSeq = typeof seq === "number" ? seq : ++state.translateModal.seq;
+  state.translateModal.seq = requestSeq;
+  renderTranslateLoading();
+  try {
+    const data = await translateArticle(card.id);
+    if (!state.translateModal.open || state.translateModal.seq !== requestSeq) return;
+    if (!data || data.ok === false) throw new Error((data && data.message) || "번역 결과를 받지 못했습니다.");
+    renderTranslateMeta(card, data);
+    renderTranslateResult(data);
+  } catch (err) {
+    if (!state.translateModal.open || state.translateModal.seq !== requestSeq) return;
+    let message = "번역을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.";
+    if (err && err.status === 429) message = "요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.";
+    else if (err && err.message) message = err.message;
+    renderTranslateError(message);
+  }
+}
+
+function openTranslateModal(card, trigger) {
+  const modal = $("translate-modal");
+  if (!modal || !card || !card.id) return;
+  closeCalendar();
+  state.translateModal.open = true;
+  state.translateModal.card = card;
+  state.translateModal.trigger = trigger || null;
+  const requestSeq = ++state.translateModal.seq;
+  renderTranslateMeta(card, null);
+  renderTranslateLoading();
+  modal.hidden = false;
+  modal.classList.remove("hidden");
+  document.body.classList.add("modal-open");
+  const closeBtn = $("translate-modal-close");
+  if (closeBtn) setTimeout(() => closeBtn.focus(), 30);
+  loadTranslateTranslation(card, requestSeq);
+}
+
+function closeTranslateModal() {
+  const modal = $("translate-modal");
+  if (!modal || !state.translateModal.open) return;
+  state.translateModal.open = false;
+  state.translateModal.seq += 1; // 진행 중인 요청 결과는 무시한다.
+  modal.classList.add("hidden");
+  modal.hidden = true;
+  if (!state.authModal.open) document.body.classList.remove("modal-open");
+  const trigger = state.translateModal.trigger;
+  state.translateModal.trigger = null;
+  if (trigger && document.body.contains(trigger)) trigger.focus();
 }
 
 // ---------------------------------------------------------------------------
@@ -1469,6 +1917,17 @@ function initEvents() {
   }
   const modalClose = $("auth-modal-close");
   if (modalClose) modalClose.addEventListener("click", () => closeAuthModal());
+  // 원문 번역 모달 닫기 (X · 하단 닫기 · 바깥 클릭 · Esc)
+  const translateModal = $("translate-modal");
+  if (translateModal) {
+    translateModal.addEventListener("click", (event) => {
+      if (event.target === translateModal) closeTranslateModal();
+    });
+  }
+  const translateClose = $("translate-modal-close");
+  if (translateClose) translateClose.addEventListener("click", () => closeTranslateModal());
+  const translateCloseBtn = $("translate-modal-close-btn");
+  if (translateCloseBtn) translateCloseBtn.addEventListener("click", () => closeTranslateModal());
   const tabLogin = $("auth-tab-login");
   if (tabLogin) tabLogin.addEventListener("click", () => setAuthModalMode("login"));
   const tabRegister = $("auth-tab-register");
@@ -1489,13 +1948,21 @@ function initEvents() {
 
   const tabContainer = $("category-tabs");
   if (tabContainer) {
-    tabContainer.addEventListener("scroll", updateCategoryTabFade, { passive: true });
+    tabContainer.addEventListener("scroll", () => updateCategoryTabFade("feed"), { passive: true });
     if (typeof ResizeObserver === "function") {
-      new ResizeObserver(updateCategoryTabFade).observe(tabContainer);
+      new ResizeObserver(() => updateCategoryTabFade("feed")).observe(tabContainer);
+    }
+  }
+  const bmTabContainer = $("bm-category-tabs");
+  if (bmTabContainer) {
+    bmTabContainer.addEventListener("scroll", () => updateCategoryTabFade("bookmarks"), { passive: true });
+    if (typeof ResizeObserver === "function") {
+      new ResizeObserver(() => updateCategoryTabFade("bookmarks")).observe(bmTabContainer);
     }
   }
   window.addEventListener("resize", () => {
-    updateCategoryTabFade();
+    updateCategoryTabFade("feed");
+    updateCategoryTabFade("bookmarks");
     positionCalendarPopover();
   });
 
@@ -1506,44 +1973,23 @@ function initEvents() {
       loadFeed(true);
     });
   }
+  const bmSortSelect = $("bm-sort-select");
+  if (bmSortSelect) {
+    bmSortSelect.value = state.bookmarks.sort;
+    bmSortSelect.addEventListener("change", () => {
+      state.bookmarks.sort = bmSortSelect.value === "trending" ? "trending" : "latest";
+      renderBookmarks();
+    });
+  }
 
-  const dateTrigger = $("date-trigger");
-  if (dateTrigger) {
-    dateTrigger.addEventListener("click", (event) => {
-      event.stopPropagation();
-      toggleCalendar();
-    });
-  }
-  const calPrev = $("cal-prev");
-  if (calPrev) calPrev.addEventListener("click", () => shiftCalendarMonth(-1));
-  const calNext = $("cal-next");
-  if (calNext) calNext.addEventListener("click", () => shiftCalendarMonth(1));
-  const calToday = $("cal-today");
-  if (calToday) {
-    calToday.addEventListener("click", () => {
-      closeCalendar();
-      selectDate(state.dates.today, "today");
-    });
-  }
-  const calYesterday = $("cal-yesterday");
-  if (calYesterday) {
-    calYesterday.addEventListener("click", () => {
-      closeCalendar();
-      selectDate(state.dates.yesterday, "yesterday");
-    });
-  }
-  const calAll = $("cal-all");
-  if (calAll) {
-    calAll.addEventListener("click", () => {
-      closeCalendar();
-      selectDate("", "all");
-    });
-  }
+  // 날짜 선택 커스텀 달력 팝오버 — 메인 피드 · 북마크 공용 바인딩
+  bindDatePicker("feed");
+  bindDatePicker("bookmarks");
   document.addEventListener("click", (event) => {
-    const picker = $("date-picker");
-    if (!picker) return;
-    if (picker.contains(event.target)) return;
-    closeCalendar();
+    const feedPicker = $(CALENDAR_IDS.feed.picker);
+    const bmPicker = $(CALENDAR_IDS.bookmarks.picker);
+    if ((feedPicker && feedPicker.contains(event.target)) || (bmPicker && bmPicker.contains(event.target))) return;
+    if (state.calendar.open) closeCalendar();
   });
 
   const loadMoreBtn = $("load-more");
@@ -1595,21 +2041,25 @@ function initEvents() {
   window.addEventListener("hashchange", onRouteChange);
 
   document.addEventListener("keydown", (event) => {
-    if (event.key === "/" && searchInput && !state.authModal.open) {
+    if (event.key === "/" && searchInput && !state.authModal.open && !state.translateModal.open) {
       const tag = (document.activeElement && document.activeElement.tagName) || "";
       if (tag !== "INPUT" && tag !== "TEXTAREA") {
         event.preventDefault();
         searchInput.focus();
       }
     } else if (event.key === "Escape") {
+      if (state.translateModal.open) {
+        closeTranslateModal();
+        return;
+      }
       if (state.authModal.open) {
         closeAuthModal();
         return;
       }
-      const popover = $("date-popover");
-      if (popover && !popover.classList.contains("hidden")) {
+      if (state.calendar.open) {
+        const scope = normalizeCalendarScope(state.calendar.scope);
         closeCalendar();
-        const trigger = $("date-trigger");
+        const trigger = $(CALENDAR_IDS[scope].trigger);
         if (trigger) trigger.focus();
       }
     }

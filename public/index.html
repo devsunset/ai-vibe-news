@@ -8,7 +8,7 @@
   <title>AI·바이브 코딩 뉴스</title>
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/css/style.css?v=1.0.1">
+  <link rel="stylesheet" href="/css/style.css?v=1.0.0">
 </head>
 <body>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -103,7 +103,10 @@
     <!-- 북마크 -->
     <section id="view-bookmarks" class="view hidden" data-view="bookmarks">
       <div class="section-head">
-        <h2>북마크</h2>
+        <div class="bookmarks-title-wrap">
+          <h2>북마크</h2>
+          <span id="bookmarks-summary" class="muted small-text"></span>
+        </div>
         <div class="section-head-actions">
           <button id="bookmarks-export" class="btn ghost small" type="button">JSON 내보내기</button>
           <label class="btn ghost small" for="bookmarks-import">JSON 가져오기</label>
@@ -111,6 +114,45 @@
         </div>
       </div>
       <p class="muted small-text view-desc" id="bookmarks-desc">로그인하면 북마크가 계정에 동기화되어 어느 기기에서나 같은 목록을 볼 수 있습니다. 로그인 전에는 이 브라우저에만 저장됩니다.</p>
+
+      <!-- 북마크 필터: 카테고리 1줄 밑줄 탭 + 날짜(기본 전체)·정렬 1줄 -->
+      <section class="filters bookmarks-filters" aria-label="북마크 필터">
+        <div id="bm-category-tabs-wrap" class="category-tabs-wrap">
+          <div id="bm-category-tabs" class="category-tabs" role="tablist" aria-label="북마크 카테고리"></div>
+        </div>
+        <div class="filter-controls">
+          <div id="bm-date-picker" class="date-picker">
+            <button id="bm-date-trigger" class="date-trigger" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="bm-date-popover" aria-label="북마크 날짜 선택">
+              <span id="bm-date-trigger-label" class="date-trigger-label">📅 전체</span>
+              <span class="filter-caret" aria-hidden="true">▾</span>
+            </button>
+            <div id="bm-date-popover" class="date-popover hidden" role="dialog" aria-modal="false" aria-label="북마크 날짜 선택 달력">
+              <div class="cal-head">
+                <button id="bm-cal-prev" class="cal-nav" type="button" aria-label="이전 달">‹</button>
+                <strong id="bm-cal-title" class="cal-title"></strong>
+                <button id="bm-cal-next" class="cal-nav" type="button" aria-label="다음 달">›</button>
+              </div>
+              <div class="cal-quick">
+                <button id="bm-cal-today" class="cal-quick-btn" type="button">오늘</button>
+                <button id="bm-cal-yesterday" class="cal-quick-btn" type="button">어제</button>
+                <button id="bm-cal-all" class="cal-quick-btn" type="button">전체 보기</button>
+              </div>
+              <div class="cal-weekdays" aria-hidden="true">
+                <span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span>
+              </div>
+              <div id="bm-cal-grid" class="cal-grid" role="grid" aria-labelledby="bm-cal-title"></div>
+            </div>
+          </div>
+          <label class="sort-pick">
+            <span class="sr-only">정렬</span>
+            <select id="bm-sort-select" aria-label="북마크 정렬">
+              <option value="latest" selected>최신순</option>
+              <option value="trending">인기순</option>
+            </select>
+          </label>
+        </div>
+      </section>
+
       <div id="bookmarks-list" class="feed"></div>
     </section>
 
@@ -176,15 +218,30 @@
           <input id="auth-password-input" name="password" type="password" autocomplete="current-password" placeholder="6자 이상" maxlength="200" required>
         </label>
         <p id="auth-error" class="auth-error hidden" role="alert"></p>
-        <p id="auth-hint" class="auth-hint muted small-text">로그인하면 이 기기의 북마크가 계정에 자동으로 병합·동기화됩니다.</p>
+        <p id="auth-hint" class="auth-hint muted small-text">로그인하면 이 기기의 북마크가 자동 동기화됩니다.</p>
         <button id="auth-submit" class="btn auth-submit" type="submit">로그인</button>
       </form>
+    </div>
+  </div>
+
+  <!-- 원문 번역 모달 -->
+  <div id="translate-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="translate-modal-title" hidden>
+    <div class="modal-card translate-card" role="document">
+      <div class="modal-head translate-head">
+        <h2 id="translate-modal-title" class="modal-title">원문 번역</h2>
+        <button id="translate-modal-close" class="modal-close" type="button" aria-label="닫기">✕</button>
+      </div>
+      <div id="translate-meta" class="translate-meta"></div>
+      <div id="translate-body" class="translate-body" aria-live="polite"></div>
+      <div class="translate-foot">
+        <button id="translate-modal-close-btn" class="btn ghost" type="button">닫기</button>
+      </div>
     </div>
   </div>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <noscript><p class="noscript">이 사이트는 JavaScript 가 필요합니다.</p></noscript>
-  <script type="module" src="/js/app.js?v=1.0.1"></script>
+  <script type="module" src="/js/app.js?v=1.0.0"></script>
 </body>
 </html>
