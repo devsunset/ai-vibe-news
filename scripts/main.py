@@ -25,6 +25,7 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 from fetchers import ETagStore, FetchError, RawItem, fetch_source  # noqa: E402
+from fetchers.base import to_iso8601  # noqa: E402
 from pipeline.circuit_breaker import CircuitBreaker, SourceHealth  # noqa: E402
 from pipeline.cold_tier import R2Archive, run_cold_tier  # noqa: E402
 from pipeline.dedup_cluster import Cluster, dedup_and_cluster, week_key_for  # noqa: E402
@@ -63,6 +64,8 @@ SOURCES_PATH = SCRIPTS_DIR / "config" / "sources.yaml"
 SCHEMA_PATH = PROJECT_ROOT / "db" / "schema.sql"
 FIXTURES_PATH = SCRIPTS_DIR / "fixtures" / "dry_run_items.json"
 KST = timezone(timedelta(hours=9))
+# 서비스 시작일(KST) — 이 날짜 이전 옛날 기사는 수집·적재하지 않는다.
+DEFAULT_MIN_PUBLISHED_DATE = "2026-12-21"
 
 
 # ---------------------------------------------------------------------------
@@ -122,6 +125,40 @@ def load_fixture_items(path: Path = FIXTURES_PATH) -> list[RawItem]:
 
 def _iso(dt: datetime) -> str:
     return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def min_published_cutoff_iso(min_date: str) -> str:
+    """KST 기준 min_date 00:00 을 UTC ISO-8601(Z) 컷오프로 바꾼다.
+
+    예: 2026-12-21 → 2026-12-20T15:00:00Z (KST 2026-12-21 00:00).
+    """
+    try:
+        day = datetime.strptime(str(min_date).strip(), "%Y-%m-%d")
+    except ValueError as exc:
+        raise ValueError(f"MIN_PUBLISHED_DATE 형식 오류(YYYY-MM-DD): {min_date!r}") from exc
+    return _iso(day.replace(tzinfo=KST))
+
+
+def resolve_min_published_date(args: argparse.Namespace) -> str:
+    """CLI 플래그 > 환경변수 MIN_PUBLISHED_DATE > 기본값(2026-12-21) 순으로 기준일을 정한다."""
+    raw = getattr(args, "min_published_date", None) or os.getenv("MIN_PUBLISHED_DATE") or DEFAULT_MIN_PUBLISHED_DATE
+    value = str(raw).strip()
+    min_published_cutoff_iso(value)  # 형식 검증
+    return value
+
+
+def filter_items_since(items: list[RawItem], min_date: str) -> tuple[list[RawItem], int]:
+    """서비스 시작일(KST) 이전 published_at 기사는 수집 단계에서 제외한다."""
+    cutoff = min_published_cutoff_iso(min_date)
+    kept: list[RawItem] = []
+    dropped = 0
+    for item in items:
+        published = to_iso8601(item.published_at)
+        if published and published < cutoff:
+            dropped += 1
+            continue
+        kept.append(item)
+    return kept, dropped
 
 
 def _tier_weight(tier: Any) -> float:
@@ -263,6 +300,7 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
     now = datetime.now(timezone.utc)
     started_iso = _iso(now)
     dry = bool(args.dry_run)
+    min_published_date = resolve_min_published_date(args)
 
     config = load_config()
     defaults = config.get("defaults") or {}
@@ -323,6 +361,11 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
             items, alerts, fetch_stats = await fetch_all(sources, client, etag_store, breaker, defaults)
             if alerts:
                 await notifier.send_events(alerts)
+
+        # -------- 1.5) 서비스 시작일 이전 옛날 기사 제외 (MIN_PUBLISHED_DATE) --------
+        items, items_older_skipped = filter_items_since(items, min_published_date)
+        if items_older_skipped:
+            log.info("filtered %d items published before %s (KST)", items_older_skipped, min_published_date)
 
         # -------- 2) 중복 제거 & 클러스터링 --------
         all_clusters: list[Cluster] = dedup_and_cluster(items)
@@ -550,6 +593,8 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
                 "alerts": [a.get("message") for a in alerts],
             },
             "items_fetched": len(items),
+            "min_published_date": min_published_date,
+            "items_older_skipped": items_older_skipped,
             "clusters_before_limit": len(all_clusters),
             "clusters_selected": len(selected) + already_published,
             "already_published_skipped": already_published,
@@ -602,6 +647,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--no-push", action="store_true", help="Web Push 발송 생략")
     parser.add_argument("--push-now", action="store_true", help="아침 시간이 아니어도 데일리 푸시 발송")
     parser.add_argument("--include-disabled", action="store_true", help="sources.yaml 에서 enabled:false 인 소스도 수집")
+    parser.add_argument("--min-published-date", dest="min_published_date", default=None,
+                        help="이 KST 날짜(YYYY-MM-DD) 이전 published_at 기사는 제외 (기본: 환경변수 MIN_PUBLISHED_DATE 또는 2026-12-21)")
     parser.add_argument("--verbose", action="store_true")
     return parser.parse_args(argv)
 

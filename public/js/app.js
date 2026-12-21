@@ -273,6 +273,12 @@ function renderCalendar() {
     if (count > 0) classes.push("has-articles");
     if (isToday) classes.push("is-today");
     if (isSelected) classes.push("is-selected");
+    const dateLabel = year + "년 " + (month + 1) + "월 " + day + "일";
+    const countLabel = count > 0 ? "기사 " + count + "건" : "기사 없음";
+    // 셀 안에는 날짜 숫자만 표시하고, 기사가 있는 날은 아래에 작은 점(dot) 하나만 찍는다.
+    // 정확한 건수는 aria-label/title(접근성·툴팁)과 상단 트리거 라벨에 그대로 남긴다.
+    const cellChildren = [el("span", { class: "cal-day-num", text: String(day) })];
+    if (count > 0) cellChildren.push(el("span", { class: "cal-day-dot", "aria-hidden": "true" }));
     grid.appendChild(
       el(
         "button",
@@ -283,7 +289,8 @@ function renderCalendar() {
           dataset: { date: key },
           "aria-selected": isSelected ? "true" : "false",
           "aria-current": isToday ? "date" : null,
-          "aria-label": year + "년 " + (month + 1) + "월 " + day + "일" + (count > 0 ? ", 기사 " + count + "건" : ", 기사 없음"),
+          "aria-label": dateLabel + " (" + countLabel + ")",
+          title: dateLabel + " (" + countLabel + ")",
           onClick: () => {
             let mode = "custom";
             if (key === state.dates.today) mode = "today";
@@ -292,7 +299,7 @@ function renderCalendar() {
             selectDate(key, mode);
           },
         },
-        [el("span", { class: "cal-day-num", text: String(day) }), el("span", { class: "cal-day-count", text: String(count) })]
+        cellChildren
       )
     );
   }

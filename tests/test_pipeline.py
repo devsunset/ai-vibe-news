@@ -274,6 +274,41 @@ class PublisherSqlTest(unittest.TestCase):
 
 
 class MiscTest(unittest.TestCase):
+    def test_min_published_date_filter(self):
+        import argparse
+        from main import (  # noqa: E402
+            DEFAULT_MIN_PUBLISHED_DATE,
+            filter_items_since,
+            min_published_cutoff_iso,
+            resolve_min_published_date,
+        )
+        self.assertEqual(DEFAULT_MIN_PUBLISHED_DATE, "2026-12-21")
+        self.assertEqual(min_published_cutoff_iso("2026-12-21"), "2026-12-20T15:00:00Z")
+        items = [
+            make_item(url="https://example.com/old", published_at="2025-12-16T18:54:37Z"),
+            make_item(url="https://example.com/edge-old", published_at="2026-12-20T14:59:59Z"),
+            make_item(url="https://example.com/edge-new", published_at="2026-12-20T15:00:00Z"),
+            make_item(url="https://example.com/new", published_at="2026-12-21T01:00:00Z"),
+        ]
+        kept, dropped = filter_items_since(items, "2026-12-21")
+        self.assertEqual(dropped, 2)
+        self.assertEqual([i.url for i in kept], ["https://example.com/edge-new", "https://example.com/new"])
+        # 기본값 → 환경변수 → CLI 플래그 우선순위
+        old_env = os.environ.get("MIN_PUBLISHED_DATE")
+        try:
+            os.environ.pop("MIN_PUBLISHED_DATE", None)
+            self.assertEqual(resolve_min_published_date(argparse.Namespace(min_published_date=None)), "2026-12-21")
+            os.environ["MIN_PUBLISHED_DATE"] = "2026-12-19"
+            self.assertEqual(resolve_min_published_date(argparse.Namespace(min_published_date=None)), "2026-12-19")
+            self.assertEqual(resolve_min_published_date(argparse.Namespace(min_published_date="2026-12-22")), "2026-12-22")
+        finally:
+            if old_env is None:
+                os.environ.pop("MIN_PUBLISHED_DATE", None)
+            else:
+                os.environ["MIN_PUBLISHED_DATE"] = old_env
+        with self.assertRaises(ValueError):
+            min_published_cutoff_iso("2026/12/21")
+
     def test_category_normalization_legacy_to_8(self):
         from pipeline.publisher import CATEGORY_KEYS as pub_keys, normalize_category as pub_normalize
         from pipeline.summarizer import CATEGORIES as sum_keys, normalize_category as sum_normalize

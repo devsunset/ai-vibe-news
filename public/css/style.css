@@ -264,9 +264,12 @@ html[data-theme="dark"] .date-popover { box-shadow: 0 12px 32px rgba(0, 0, 0, 0.
 .cal-day:not(.has-articles) { color: var(--faint); font-weight: 500; }
 .cal-day.is-today { border-color: var(--accent); color: var(--accent); }
 .cal-day.is-selected { background: var(--ink); border-color: var(--ink); color: var(--bg); font-weight: 700; }
-.cal-day.is-selected .cal-day-count { color: var(--bg); opacity: 0.85; }
-.cal-day-count { font-size: 0.6rem; font-weight: 600; line-height: 1; color: var(--accent); }
-.cal-day:not(.has-articles) .cal-day-count { display: none; }
+.cal-day-num { line-height: 1; }
+.cal-day-dot {
+  display: block; flex: 0 0 auto; width: 5px; height: 5px; border-radius: 50%;
+  background: var(--accent);
+}
+.cal-day.is-selected .cal-day-dot { background: var(--bg); }
 
 /* ---------- 섹션 헤드 ---------- */
 .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
@@ -311,20 +314,30 @@ html[data-theme="dark"] .date-popover { box-shadow: 0 12px 32px rgba(0, 0, 0, 0.
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   margin-top: 12px; flex-wrap: wrap;
 }
-.card-actions-left { display: inline-flex; align-items: center; gap: 8px; }
+.card-actions-left { display: inline-flex; align-items: center; gap: 4px; }
 .card-btn,
 .article-more > summary {
   display: inline-flex; align-items: center; justify-content: center;
-  height: 32px; line-height: 1; padding: 0 10px;
-  border: 1px solid var(--border); border-radius: 6px;
+  height: 32px; line-height: 1; padding: 0 8px;
+  border: none; border-radius: 6px;
   background: transparent; color: var(--muted);
-  font-size: 0.8rem; font-weight: 600; white-space: nowrap;
+  font-size: 0.8rem; font-weight: 500; white-space: nowrap;
   text-decoration: none; box-sizing: border-box; vertical-align: middle;
   appearance: none; -webkit-appearance: none; cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
 }
+.card-btn.article-origin { padding-left: 0; color: var(--ink); font-weight: 500; }
 .card-btn:hover,
-.article-more > summary:hover { color: var(--ink); border-color: var(--border-strong); text-decoration: none; }
-.card-btn.is-active { color: var(--ink); font-weight: 700; border-color: var(--ink); }
+.card-btn:focus-visible,
+.article-more > summary:hover,
+.article-more > summary:focus-visible {
+  color: var(--ink); background: rgba(24, 24, 27, 0.05); text-decoration: none; outline: none;
+}
+html[data-theme="dark"] .card-btn:hover,
+html[data-theme="dark"] .card-btn:focus-visible,
+html[data-theme="dark"] .article-more > summary:hover,
+html[data-theme="dark"] .article-more > summary:focus-visible { background: rgba(255, 255, 255, 0.07); }
+.card-btn.is-active { color: var(--accent); font-weight: 700; }
 .article-more { margin: 0; }
 .article-more > summary {
   list-style: none; gap: 4px;
@@ -358,10 +371,13 @@ html[data-theme="dark"] .date-popover { box-shadow: 0 12px 32px rgba(0, 0, 0, 0.
 .related ul { margin: 6px 0 0; padding-left: 18px; }
 .tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
 .tag-btn {
-  border: 1px solid var(--border); background: transparent; border-radius: 999px;
-  padding: 2px 9px; font-size: 0.75rem; color: var(--muted); min-height: 28px;
+  border: none; background: rgba(24, 24, 27, 0.05); border-radius: 999px;
+  padding: 2px 10px; font-size: 0.75rem; color: var(--muted); min-height: 28px;
+  cursor: pointer; transition: background 0.14s ease, color 0.14s ease;
 }
-.tag-btn:hover { color: var(--accent); border-color: var(--accent); }
+html[data-theme="dark"] .tag-btn { background: rgba(255, 255, 255, 0.07); }
+.tag-btn:hover { color: var(--ink); background: rgba(24, 24, 27, 0.09); }
+html[data-theme="dark"] .tag-btn:hover { color: var(--ink); background: rgba(255, 255, 255, 0.12); }
 .detail-actions {
   display: flex; gap: 14px; flex-wrap: wrap; margin-top: 10px; padding-top: 10px;
   border-top: 1px solid var(--border);
@@ -485,7 +501,7 @@ html[data-theme="dark"] .date-popover { box-shadow: 0 12px 32px rgba(0, 0, 0, 0.
   .article-summary { font-size: 0.92rem; }
   .article-action { min-height: 40px; }
   /* 카드 하단 액션 3버튼은 모바일에서도 32px 동일 기준선 유지 */
-  .card-btn, .article-more > summary { height: 32px; min-height: 32px; padding: 0 10px; font-size: 0.8rem; }
+  .card-btn, .article-more > summary { height: 32px; min-height: 32px; padding: 0 8px; font-size: 0.8rem; }
   .btn { min-height: 40px; }
   .btn.small { min-height: 36px; }
   .chat-panel { left: 12px; right: 12px; top: 60px; bottom: 12px; width: auto; height: auto; }

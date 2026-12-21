@@ -120,6 +120,8 @@ jobs:
           GROQ_MODEL: ${{ vars.GROQ_MODEL || 'openai/gpt-oss-120b' }}
           # --- 회당 요약·적재 상한 (하루 4회 배치, 일 30건 이상 요약 완료 보장) ---
           MAX_ARTICLES: ${{ vars.MAX_ARTICLES || '80' }}
+          # --- 서비스 시작일(KST) 이전 옛날 기사 제외 ---
+          MIN_PUBLISHED_DATE: ${{ vars.MIN_PUBLISHED_DATE || '2026-12-21' }}
           GITHUB_MODELS_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # --- 알림 ---
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
