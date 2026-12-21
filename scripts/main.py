@@ -45,7 +45,13 @@ from pipeline.publisher import (  # noqa: E402
     row_to_card,
 )
 from pipeline.scorer import compute_score, score_cluster  # noqa: E402
-from pipeline.summarizer import ArticleInput, Summarizer, fallback_summary, normalize_category  # noqa: E402
+from pipeline.summarizer import (  # noqa: E402
+    ArticleInput,
+    Summarizer,
+    enforce_youtube_guard,
+    fallback_summary,
+    normalize_category,
+)
 from storage.d1_client import load_sources_from_d1  # noqa: E402
 
 try:
@@ -272,9 +278,11 @@ async def fetch_all(sources: list[dict[str, Any]], client: Any, etag_store: ETag
 # ---------------------------------------------------------------------------
 
 async def retry_pending_rows(rows: list[dict[str, Any]], publisher: Publisher,
-                             summarizer: Summarizer, now: datetime) -> dict[str, int]:
+                             summarizer: Summarizer, now: datetime,
+                             source_types: dict[str, str] | None = None) -> dict[str, int]:
     if not rows:
         return {"retried": 0, "recovered": 0}
+    source_types = source_types or {}
     entries = []
     for idx, row in enumerate(rows):
         try:
@@ -286,6 +294,8 @@ async def retry_pending_rows(rows: list[dict[str, Any]], publisher: Publisher,
             idx, str(row.get("source_name") or ""), str(row.get("title_orig") or ""),
             str(row.get("url") or ""), str(row.get("published_at") or ""), content,
             normalize_category(row.get("category") or "cases"),
+            str(row.get("source_id") or ""),
+            source_types.get(str(row.get("source_id") or ""), ""),
         ))
     results = await summarizer.summarize(entries)
     recovered = 0
@@ -300,6 +310,13 @@ async def retry_pending_rows(rows: list[dict[str, Any]], publisher: Publisher,
         content = entries[idx][5]
         snippets = extract_and_verify(content)
         tags = summary.get("tags") or []
+        row_source_id = str(row.get("source_id") or "")
+        guarded_category = enforce_youtube_guard(
+            summary.get("category") or row.get("category"),
+            url=row.get("url"), source_category=row.get("category") or "",
+            source_id=row_source_id, source_type=source_types.get(row_source_id, ""),
+            title=f"{row.get('title_orig') or ''} {summary.get('title_ko') or ''}", tags=tags,
+        )
         text = " ".join([str(row.get("title_orig") or ""), " ".join(tags)])
         score, _ = compute_score(
             source_weight=_tier_weight(row.get("source_tier")),
@@ -318,7 +335,7 @@ async def retry_pending_rows(rows: list[dict[str, Any]], publisher: Publisher,
                 "why_it_matters": summary.get("why_it_matters") or "",
                 "action_tip": summary.get("action_tip") or "",
             }, ensure_ascii=False),
-            "category": normalize_category(summary.get("category") or row.get("category")),
+            "category": guarded_category,
             "difficulty": summary.get("difficulty") or "실전",
             "tags_json": json.dumps(tags, ensure_ascii=False),
             "summary_status": "done",
@@ -385,6 +402,17 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
             all_sources = db_sources
             source_origin = "d1"
     sources = [s for s in all_sources if s.get("enabled", True) or args.include_disabled]
+    # source_id → source_type 매핑: 실제 YouTube 소스(youtube RSS) 판별을 파이프라인 끝까지 전달한다.
+    source_type_by_id: dict[str, str] = {}
+    for _src in all_sources:
+        _is_yt_src = (
+            str(_src.get("source_type") or "").strip().lower() == "youtube"
+            or normalize_category(_src.get("category")) == "youtube"
+            or "youtube.com/feeds/videos.xml" in str(_src.get("url") or "")
+        )
+        source_type_by_id[str(_src.get("id") or "")] = (
+            "youtube" if _is_yt_src else str(_src.get("source_type") or _src.get("type") or "")
+        )
 
     publisher = Publisher(d1, kv, vectorize, dry_run=dry)
     notifier = Notifier.from_env(client) if not dry else Notifier(None)
@@ -424,6 +452,9 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
         items, items_older_skipped = filter_items_since(items, min_published_date)
         if items_older_skipped:
             log.info("filtered %d items published before %s (KST)", items_older_skipped, min_published_date)
+        # 각 수집 항목에 소스 타입(youtube 등)을 실어 적재 단계 하드 가드까지 전달한다.
+        for _item in items:
+            _item.source_type = source_type_by_id.get(str(_item.source_id), "")
 
         # -------- 2) 중복 제거 & 클러스터링 --------
         all_clusters: list[Cluster] = dedup_and_cluster(items)
@@ -451,7 +482,8 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
         summarizer = Summarizer.from_env(client, dry_run=dry)
         entries = [
             (i, c.representative.source_name, c.representative.title, c.representative.url,
-             c.representative.published_at, c.representative.content, c.representative.category)
+             c.representative.published_at, c.representative.content, c.representative.category,
+             c.representative.source_id, c.representative.source_type or source_type_by_id.get(str(c.representative.source_id), ""))
             for i, c in enumerate(selected)
         ]
         summaries = await summarizer.summarize(entries) if entries else {}
@@ -465,8 +497,10 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
             rep = cluster.representative
             summary = summaries.get(i)
             if summary is None:
-                fallback = fallback_summary(ArticleInput(i, rep.source_name, rep.title, rep.url,
-                                                          rep.published_at, rep.content, rep.category))
+                fallback = fallback_summary(ArticleInput(
+                    i, rep.source_name, rep.title, rep.url, rep.published_at, rep.content, rep.category,
+                    rep.source_id, source_type_by_id.get(str(rep.source_id), ""),
+                ))
                 fallback["_status"] = "pending"
                 summary = fallback
             status = str(summary.pop("_status", "done"))
@@ -497,7 +531,7 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
         inserted = await publisher.insert_articles(payloads) if payloads else 0
 
         # -------- pending 재처리 (이번 실행에서 새로 생긴 pending 제외) --------
-        pending_retry = await retry_pending_rows(pending_before, publisher, summarizer, now)
+        pending_retry = await retry_pending_rows(pending_before, publisher, summarizer, now, source_type_by_id)
 
         # -------- 6) 배치 임베딩 + Vectorize upsert (Neurons 보존) --------
         embed_stats: dict[str, Any] = {"embedded": 0, "vectors_upserted": 0, "skipped": False, "error": None}

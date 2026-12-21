@@ -329,13 +329,23 @@ class MiscTest(unittest.TestCase):
         self.assertEqual(validate_summary({**payload, "category": "youtube"})["category"], "youtube")
 
     def test_youtube_category_is_pinned_in_summarizer_and_payload(self):
-        from pipeline.summarizer import Summarizer, is_youtube_item
+        from pipeline.summarizer import Summarizer, is_youtube_item, is_youtube_url
         from pipeline.publisher import build_article_payload
 
-        self.assertTrue(is_youtube_item("youtube"))
+        # 하드 가드: category_hint 가 youtube 라는 이유만으로는 youtube 로 보지 않는다.
+        self.assertFalse(is_youtube_item("youtube"))
+        self.assertFalse(is_youtube_item("youtube", "https://news.google.com/rss/articles/xyz?oc=5"))
+        self.assertEqual(is_youtube_url("https://www.youtube.com/watch?v=abc"), True)
+        self.assertEqual(is_youtube_url("https://m.youtube.com/shorts/abc"), True)
+        self.assertEqual(is_youtube_url("https://youtu.be/xyz"), True)
+        self.assertEqual(is_youtube_url("https://news.google.com/rss/articles/x?oc=5"), False)
+        self.assertEqual(is_youtube_url("https://notyoutube.com/watch?v=1"), False)
         self.assertTrue(is_youtube_item("cases", "https://www.youtube.com/shorts/abc123"))
         self.assertTrue(is_youtube_item("", "https://youtu.be/xyz", "YouTube · 조코딩"))
+        self.assertTrue(is_youtube_item("cases", "https://example.com/feed", source_type="youtube"))
+        self.assertTrue(is_youtube_item("cases", "https://example.com/feed", source_id="yt_custom"))
         self.assertFalse(is_youtube_item("llm", "https://example.com/a", "Hacker News (AI)"))
+        self.assertFalse(is_youtube_item("llm", "https://example.com/a", "Google News (YouTube)"))
 
         class _StubProvider:
             name = "stub"
@@ -372,6 +382,79 @@ class MiscTest(unittest.TestCase):
             snippets=extract_and_verify(yt_item.content), score=50.0, week_key="2026-W52", summary_status="done",
         )
         self.assertEqual(payload["category"], "youtube")
+
+    def test_youtube_hard_guard_blocks_web_article_misclassification(self):
+        from pipeline.summarizer import Summarizer, enforce_youtube_guard
+        from pipeline.publisher import build_article_payload
+
+        class _YoutubeHappyProvider:
+            name = "stub"
+
+            async def generate(self, system, user):
+                entries = json.loads(user)
+                return json.dumps({"items": [{
+                    "idx": e["idx"], "title_ko": "요약", "summary_3lines": ["1", "2", "3"],
+                    "why_it_matters": "", "action_tip": "", "category": "youtube", "difficulty": "입문",
+                    "tags": [], "utility_score": 6, "hype_score": 3, "pricing_tier": "free",
+                    "is_breaking": False, "snippets": {},
+                } for e in entries]}, ensure_ascii=False)
+
+        summarizer = Summarizer(client=None, dry_run=False, providers=[_YoutubeHappyProvider()])
+        results = asyncio.run(summarizer.summarize([
+            # 일반 웹 기사에 LLM 이 youtube 를 돌려줘도 소스 기본 카테고리(llm)로 교정된다.
+            (0, "Google News (Meta AI·Llama)", "New open model release", "https://news.google.com/rss/articles/aaa?oc=5",
+             "2026-12-21T22:00:00Z", "model", "llm"),
+            # 스마트 안경/웨어러블 하드웨어 기사는 내용에 맞는 local 로 교정된다.
+            (1, "Google News (Meta AI·Llama)", "Muse on Meta Smart Glasses Hands-On", "https://news.google.com/rss/articles/bbb?oc=5",
+             "2026-12-21T22:00:00Z", "smart glasses review", "llm"),
+            # 실제 YouTube URL 은 LLM 이 뭐라 해도 youtube 로 고정된다.
+            (2, "찐AI", "[쇼츠] AI 코드 지도", "https://www.youtube.com/shorts/naHog996DnE",
+             "2026-12-21T03:14:44Z", "desc", "cases"),
+        ]))
+        self.assertEqual(results[0]["category"], "llm")
+        self.assertEqual(results[1]["category"], "local")
+        self.assertEqual(results[2]["category"], "youtube")
+
+        # enforce_youtube_guard 직접 확인
+        self.assertEqual(enforce_youtube_guard("youtube", url="https://news.google.com/x",
+                                               source_category="llm", title="plain update"), "llm")
+        self.assertEqual(enforce_youtube_guard("cases", url="https://youtu.be/abc",
+                                               source_category="cases"), "youtube")
+        self.assertEqual(enforce_youtube_guard("youtube", url="https://example.com/a",
+                                               source_category="cases", source_type="youtube"), "youtube")
+
+        # 적재 단계(build_article_payload)에서도 일반 웹 기사 URL 은 youtube 로 저장되지 않는다.
+        web_item = make_item(source_id="meta_ai_blog", source_name="Google News (Meta AI·Llama)", category="llm",
+                             title="Muse on Meta Smart Glasses Hands-On", url="https://news.google.com/rss/articles/ccc?oc=5")
+        cluster = dedup_and_cluster([web_item])[0]
+        payload = build_article_payload(
+            cluster=cluster,
+            summary={"title_ko": "메타 스마트 안경 핸즈온", "summary_3lines": ["a", "b", "c"],
+                     "category": "youtube", "difficulty": "입문", "tags": ["웨어러블"],
+                     "utility_score": 5, "hype_score": 4, "pricing_tier": "free", "is_breaking": False},
+            snippets=extract_and_verify(web_item.content), score=40.0, week_key="2026-W52", summary_status="done",
+        )
+        self.assertEqual(payload["category"], "local")
+        self.assertNotEqual(payload["category"], "youtube")
+
+        # 반대로 실제 YouTube URL 은 소스 기본 카테고리가 cases 여도 youtube 로 저장된다.
+        yt_url_item = make_item(source_id="custom_ch", source_name="테스트 채널", category="cases",
+                                title="AI 영상", url="https://www.youtube.com/watch?v=xyz")
+        yt_cluster = dedup_and_cluster([yt_url_item])[0]
+        yt_payload = build_article_payload(
+            cluster=yt_cluster,
+            summary={"title_ko": "AI 영상", "summary_3lines": ["a", "b", "c"],
+                     "category": "cases", "difficulty": "입문", "tags": [],
+                     "utility_score": 6, "hype_score": 3, "pricing_tier": "free", "is_breaking": False},
+            snippets=extract_and_verify(yt_url_item.content), score=40.0, week_key="2026-W52", summary_status="done",
+        )
+        self.assertEqual(yt_payload["category"], "youtube")
+
+        # fallback_summary(pending)도 일반 웹 기사 URL 에 youtube 힌트가 와도 youtube 로 두지 않는다.
+        fb = fallback_summary(ArticleInput(0, "Google News", "Muse on Meta Smart Glasses",
+                                           "https://news.google.com/rss/articles/ddd?oc=5",
+                                           "2026-12-21T22:00:00Z", "c", "youtube"))
+        self.assertNotEqual(fb["category"], "youtube")
 
     def test_youtube_rss_shorts_hint_and_keyword_filter(self):
         from fetchers.rss_fetcher import fetch

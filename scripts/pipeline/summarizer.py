@@ -57,19 +57,78 @@ def normalize_category(value: Any, default: str = "cases") -> str:
     return v if v in CATEGORIES else default
 
 
-def is_youtube_item(category_hint: Any = "", url: Any = "", source_name: Any = "") -> bool:
-    """유튜브 소스/유튜브 카테고리 힌트인지 판별한다(항목 category 를 youtube 로 고정하는 근거)."""
-    raw = str(category_hint or "").strip().lower()
-    if raw == "youtube" or CATEGORY_ALIASES.get(raw) == "youtube":
-        return True
+YOUTUBE_HOSTS = ("youtube.com", "youtu.be")
+# youtube 오분류 시 기사 내용으로 되돌릴 기본 분류(local = 로컬AI·하드웨어) 판단용 키워드
+HARDWARE_KEYWORDS = (
+    "스마트 안경", "스마트안경", "스마트 글래스", "스마트글래스", "ai 글래스", "ai 안경",
+    "웨어러블", "wearable", "smart glasses", "smartglasses", "헤드셋", "headset",
+)
+
+
+def is_youtube_url(url: Any) -> bool:
+    """실제 YouTube 링크(youtube.com / m.youtube.com / www.youtube.com / youtu.be)인지 판별한다."""
+    raw = str(url or "").strip()
+    if not raw:
+        return False
+    host = ""
     try:
-        host = (urlparse(str(url or "")).hostname or "").lower()
+        host = (urlparse(raw).hostname or "").lower().strip(".")
     except ValueError:
         host = ""
-    if host in ("youtube.com", "youtu.be") or host.endswith(".youtube.com"):
+    if not host:
+        m = re.match(r"^(?:https?:)?//([^/?#]+)", raw, re.I)
+        host = (m.group(1).split(":")[0] if m else "").lower().strip(".")
+    return host in YOUTUBE_HOSTS or host.endswith(".youtube.com")
+
+
+def is_youtube_item(category_hint: Any = "", url: Any = "", source_name: Any = "",
+                    *, source_id: Any = "", source_type: Any = "") -> bool:
+    """실제 YouTube 링크이거나 소스 자체가 YouTube(youtube RSS)인 항목인지 판별한다.
+
+    * category_hint 가 'youtube' 라는 이유만으로는 True 로 보지 않는다 — 일반 웹 기사가
+      잘못된 힌트나 LLM 분류로 youtube 카테고리에 들어오는 것을 막는 하드 가드.
+    * source_name 의 'YouTube' 문자열도 근거로 쓰지 않는다(Google News 소스명 오탐 방지).
+    """
+    if is_youtube_url(url):
         return True
-    name = str(source_name or "").lower()
-    return "youtube" in name or "유튜브" in name
+    if str(source_type or "").strip().lower() == "youtube":
+        return True
+    if str(source_id or "").strip().lower().startswith("yt_"):
+        return True
+    return False
+
+
+def fallback_non_youtube_category(category_hint: Any = "", *, title: Any = "", tags: Any = None,
+                                  default: str = "cases") -> str:
+    """youtube 로 잘못 분류된 일반 웹 기사를 기사 내용/소스 기본 카테고리로 되돌린다."""
+    base = normalize_category(category_hint, default)
+    if base == "youtube":
+        base = default
+    parts = [str(title or "")]
+    if isinstance(tags, (list, tuple)):
+        parts.extend(str(t) for t in tags if t)
+    text = " ".join(parts).lower()
+    if any(k in text for k in HARDWARE_KEYWORDS):
+        return "local"
+    return base
+
+
+def enforce_youtube_guard(category: Any, *, url: Any, source_category: Any = "",
+                          source_id: Any = "", source_type: Any = "",
+                          title: Any = "", tags: Any = None, default: str = "cases") -> str:
+    """카테고리 최종 하드 가드.
+
+    * 실제 YouTube URL 또는 YouTube 소스 → 항상 'youtube' (실제 영상이 다른 카테고리로 새지 않게 보장)
+    * 일반 웹 기사 URL → LLM/힌트가 'youtube' 를 돌려줘도 절대 허용하지 않고 기사 내용/소스 기본
+      카테고리로 강제 교정한다.
+    """
+    cat = normalize_category(category, default)
+    source_cat = normalize_category(source_category, default)
+    if is_youtube_item(source_cat, url, source_id=source_id, source_type=source_type):
+        return "youtube"
+    if cat == "youtube":
+        return fallback_non_youtube_category(source_cat, title=title, tags=tags, default=default)
+    return cat
 
 
 BATCH_SIZE = 8
@@ -96,8 +155,13 @@ SYSTEM_PROMPT = """\
   category: "llm" | "opensource" | "coding" | "agent" | "infra" | "local" | "security" | "cases" | "youtube"
     (llm=LLM·신규모델, opensource=오픈소스·논문, coding=코딩도구·IDE, agent=에이전트·MCP,
      infra=인프라·호스팅, local=로컬AI·하드웨어, security=보안·규제, cases=활용·사례,
-     youtube=유튜브 영상·쇼츠 — source 가 YouTube 이거나 category_hint 가 "youtube" 인 항목은
-     내용과 무관하게 category 를 반드시 "youtube" 로 유지한다)
+     youtube=유튜브 영상·쇼츠 — 실제 YouTube 영상 링크(youtube.com/watch·/shorts, youtu.be)이거나
+     소스가 YouTube(youtube RSS)인 항목만 "youtube" 로 분류한다.
+     일반 웹 기사·블로그·뉴스 페이지(예: news.google.com, gizmodo.com 등)는 기사 내용에 영상이
+     언급되거나 핸즈온·리뷰 기사라도 절대 "youtube" 로 분류하지 말고 내용에 맞는
+     llm/opensource/coding/agent/infra/local/security/cases 중 하나를 고른다.
+     source 가 YouTube 이거나 category_hint 가 "youtube" 인 항목은 내용과 무관하게 category 를
+     반드시 "youtube" 로 유지한다)
   difficulty: "입문" | "실전" | "심화"
   tags: string[] (1~5개, '#' 없이)
   utility_score: integer 1~10 (실무 적용 가치)
@@ -240,6 +304,8 @@ class ArticleInput:
     published_at: str
     content: str
     category_hint: str = "cases"
+    source_id: str = ""
+    source_type: str = ""
 
 
 def _strip_code_fences(text: str) -> str:
@@ -414,12 +480,16 @@ def fallback_summary(entry: ArticleInput) -> dict[str, Any]:
                 break
     while len(lines) < 3:
         lines.append("요약 대기 — 다음 배치에서 재처리됩니다.")
+    category = enforce_youtube_guard(
+        entry.category_hint, url=entry.url, source_category=entry.category_hint,
+        source_id=entry.source_id, source_type=entry.source_type, title=entry.title,
+    )
     return {
         "title_ko": f"[요약 대기] {entry.title[:80]}",
         "summary_3lines": lines[:3],
         "why_it_matters": "",
         "action_tip": "",
-        "category": normalize_category(entry.category_hint),
+        "category": category,
         "difficulty": "실전",
         "tags": [],
         "utility_score": 5,
@@ -493,18 +563,28 @@ class Summarizer:
                 continue
         return {}
 
-    async def summarize(self, entries: list[tuple[int, str, str, str, str, str, str]]) -> dict[int, dict[str, Any]]:
-        """entries: [(idx, source_name, title, url, published_at, content, category_hint)]
+    async def summarize(self, entries: list[tuple[Any, ...]]) -> dict[int, dict[str, Any]]:
+        """entries: [(idx, source_name, title, url, published_at, content, category_hint
+                     [, source_id[, source_type]])]
 
         반환: idx → 요약 dict. '_status' 키('done'|'pending')를 포함한다.
         """
         results: dict[int, dict[str, Any]] = {}
         article_inputs = []
-        for (i, sn, t, u, pt, c, cat) in entries:
-            # 유튜브 소스/카테고리 힌트 항목은 LLM 분류와 무관하게 youtube 로 고정한다.
-            hint = "youtube" if is_youtube_item(cat, u, sn) else normalize_category(cat)
+        for entry in entries:
+            i, sn, t, u, pt, c, cat = entry[:7]
+            source_id = str(entry[7] or "") if len(entry) > 7 else ""
+            source_type = str(entry[8] or "") if len(entry) > 8 else ""
+            # 실제 YouTube URL/소스인 항목만 youtube 로 고정한다. 일반 웹 기사에 youtube 힌트가
+            # 잘못 붙어 있어도 youtube 가 아닌 기본 카테고리로 낮춰 둔다.
+            if is_youtube_item(cat, u, sn, source_id=source_id, source_type=source_type):
+                hint = "youtube"
+            else:
+                c_norm = normalize_category(cat)
+                hint = c_norm if c_norm != "youtube" else "cases"
             article_inputs.append(ArticleInput(idx=i, source_name=sn, title=t, url=u, published_at=pt,
-                                               content=c, category_hint=hint))
+                                               content=c, category_hint=hint,
+                                               source_id=source_id, source_type=source_type))
         if not self.has_provider:
             for ai in article_inputs:
                 fb = fallback_summary(ai)
@@ -517,8 +597,12 @@ class Summarizer:
             for ai in batch:
                 if ai.idx in by_idx:
                     summary = by_idx[ai.idx]
-                    if ai.category_hint == "youtube":
-                        summary["category"] = "youtube"
+                    # 하드 가드: 실제 YouTube URL/소스만 youtube 허용, 일반 웹 기사의 youtube 는 강제 교정.
+                    summary["category"] = enforce_youtube_guard(
+                        summary.get("category"), url=ai.url, source_category=ai.category_hint,
+                        source_id=ai.source_id, source_type=ai.source_type,
+                        title=f"{ai.title} {summary.get('title_ko') or ''}", tags=summary.get("tags"),
+                    )
                     summary["_status"] = "done"
                     results[ai.idx] = summary
                 else:

@@ -19,6 +19,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from pipeline.summarizer import enforce_youtube_guard
+
 try:
     import httpx  # type: ignore
 except ImportError:  # pragma: no cover
@@ -564,6 +566,15 @@ def build_article_payload(
         "action_tip": summary.get("action_tip") or "",
     }
     tags = summary.get("tags") or []
+    rep_category = normalize_category(rep.category)
+    summary_category = normalize_category(summary.get("category") or rep.category)
+    # 저장 직전 하드 가드: 실제 YouTube URL/소스만 youtube 허용.
+    # 일반 웹 기사에 LLM 이 youtube 를 돌려줘도 절대 youtube 로 저장하지 않는다.
+    category = enforce_youtube_guard(
+        summary_category, url=rep.url, source_category=rep_category,
+        source_id=getattr(rep, "source_id", ""), source_type=getattr(rep, "source_type", ""),
+        title=rep.title, tags=tags,
+    )
     return {
         "id": cluster.article_id,
         "url_hash": cluster.url_hash,
@@ -571,9 +582,7 @@ def build_article_payload(
         "title_ko": summary.get("title_ko") or rep.title,
         "title_orig": rep.title,
         "summary_json": json.dumps(summary_clean, ensure_ascii=False),
-        # 유튜브 소스에서 들어온 항목은 요약 결과와 무관하게 category = youtube 로 고정한다.
-        "category": "youtube" if normalize_category(rep.category) == "youtube"
-        else normalize_category(summary.get("category") or rep.category),
+        "category": category,
         "difficulty": summary.get("difficulty") or "실전",
         "tags_json": json.dumps(tags, ensure_ascii=False),
         "source_name": rep.source_name,

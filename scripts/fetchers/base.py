@@ -55,6 +55,8 @@ class RawItem:
     points: int = 0
     comments: int = 0
     extra: dict[str, Any] = field(default_factory=dict)
+    # 소스 타입 메타(예: 'youtube') — main.py 가 source_id 기준으로 채워 youtube 하드 가드에 전달한다.
+    source_type: str = ""
 
     def to_dict(self, include_content: bool = False) -> dict[str, Any]:
         d = asdict(self)

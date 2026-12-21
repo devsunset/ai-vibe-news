@@ -876,11 +876,9 @@ function buildRelated(related) {
   return details;
 }
 
-// 유튜브 카드 판별 — category 가 youtube 이거나 url 이 youtube.com / youtu.be 인 경우
-function isYoutubeCard(card) {
-  if (!card) return false;
-  if (normalizeCategoryKey(card.category || "", "") === "youtube") return true;
-  const raw = String(card.url || "").trim();
+// 실제 YouTube 영상 URL(youtube.com / m.youtube.com / www.youtube.com / youtu.be) 판별
+function isYouTubeUrl(url) {
+  const raw = String(url || "").trim();
   if (!raw) return false;
   try {
     const host = new URL(raw).hostname.toLowerCase();
@@ -888,6 +886,13 @@ function isYoutubeCard(card) {
   } catch (err) {
     return /(^|\/\/)(www\.|m\.)?(youtube\.com|youtu\.be)(\/|$)/i.test(raw);
   }
+}
+
+// 유튜브 카드 판별 — category 가 youtube 이고 실제 URL 도 YouTube 영상일 때만 true.
+// 일반 웹 기사가 youtube 로 오분류돼도 [영상]/[쇼츠] 배지·원문 보기 숨김을 적용하지 않는 이중 가드.
+function isYoutubeCard(card) {
+  if (!card) return false;
+  return normalizeCategoryKey(card.category || "", "") === "youtube" && isYouTubeUrl(card.url);
 }
 
 // 유튜브 영상 종류 — /shorts/ 링크면 'shorts'(쇼츠), 그 외(/watch?v= 등)는 'video'(영상)
