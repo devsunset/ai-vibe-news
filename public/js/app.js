@@ -202,12 +202,20 @@ function renderDateChips() {
   const options = [
     { mode: "today", label: "오늘", date: today, count: entryToday ? entryToday.total : 0 },
     { mode: "yesterday", label: "어제", date: yesterday, count: entryYesterday ? entryYesterday.total : 0 },
-    { mode: "all", label: "전체", date: "", count: all.total },
   ];
+  // 기사가 있는 지난 날짜는 빠른 선택 칩으로 함께 보여준다(최근 6일).
+  const extras = (state.dates.list || [])
+    .filter((row) => row && row.date !== today && row.date !== yesterday && Number(row.total) > 0)
+    .slice(0, 6);
+  for (let i = 0; i < extras.length; i++) {
+    const row = extras[i];
+    options.push({ mode: "custom", label: row.date.slice(2).replace(/-/g, "."), date: row.date, count: Number(row.total) || 0 });
+  }
+  options.push({ mode: "all", label: "전체", date: "", count: all.total });
   container.replaceChildren();
   for (let i = 0; i < options.length; i++) {
     const opt = options[i];
-    const active = state.feed.dateMode === opt.mode;
+    const active = opt.mode === "custom" ? state.feed.date === opt.date && state.feed.dateMode === "custom" : state.feed.dateMode === opt.mode;
     const btn = el(
       "button",
       {
@@ -290,7 +298,12 @@ function updateFeedHeading() {
     if (state.feed.date) bits.push(state.feed.date);
     if (state.feed.category) bits.push(CATEGORY_LABELS[state.feed.category] || state.feed.category);
     const totals = currentScopeTotals();
-    if (totals) bits.push(totals.total + "건");
+    if (totals) {
+      const count = state.feed.category
+        ? Number(totals.categories && totals.categories[state.feed.category]) || 0
+        : totals.total;
+      bits.push(count + "건");
+    }
     bits.push("최근 " + state.feed.items.length + "건 표시");
     summaryEl.textContent = bits.join(" · ");
   }
