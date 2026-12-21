@@ -305,6 +305,13 @@ html[data-theme="dark"] .date-popover { box-shadow: 0 12px 32px rgba(0, 0, 0, 0.
   color: var(--ink); font-variant-numeric: tabular-nums; letter-spacing: 0.02em;
 }
 .article-cat { color: var(--accent); font-weight: 600; }
+/* 기사 카드 카테고리 라벨 — 클릭하면 해당 카테고리 필터로 바로 이동 (기존 파란 라벨 디자인 유지) */
+.article-cat.article-cat-btn {
+  appearance: none; -webkit-appearance: none;
+  background: none; border: none; padding: 0; font: inherit; font-weight: 600;
+  color: var(--accent); cursor: pointer;
+}
+.article-cat.article-cat-btn:hover { text-decoration: underline; }
 .meta-dot { color: var(--faint); }
 .article-title { margin: 7px 0 0; font-size: 1.24rem; font-weight: 700; line-height: 1.4; letter-spacing: -0.02em; }
 .article-title a { color: var(--ink); }

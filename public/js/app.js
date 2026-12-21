@@ -560,6 +560,35 @@ function renderCategoryTabs() {
   updateCategoryTabFade("feed");
 }
 
+// 기사 카드의 카테고리 라벨을 눌렀을 때 — 해당 카테고리 필터를 바로 적용한다.
+//  - 북마크 화면: 북마크 카테고리 필터 변경 + 다시 렌더링
+//  - 메인 피드: 피드 카테고리 필터 변경 + 상단 탭 활성화 + 다시 불러오기
+//  - 검색 화면: 피드 카테고리 필터를 바꾸고 #/feed 로 이동한 뒤 다시 불러오기
+function applyCategoryFromCard(rawCategory) {
+  const key = normalizeCategoryKey(rawCategory, "");
+  if (!key) return;
+
+  if (state.view === "bookmarks") {
+    state.bookmarks.category = key;
+    renderBookmarks();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    return;
+  }
+
+  state.feed.category = key;
+  renderCategoryTabs();
+
+  if (state.view === "search") {
+    // 해시가 #/feed 로 바뀌면 onRouteChange 가 피드 화면을 보여 준다. 바로 새 카테고리로 다시 불러온다.
+    if (location.hash === "#/feed") onRouteChange();
+    else location.hash = "#/feed";
+    loadFeed(true);
+  } else if (state.view === "feed") {
+    loadFeed(true);
+  }
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
 // 북마크 화면 카테고리 탭: 현재 날짜 필터 범위 안의 북마크 건수를 함께 표시한다.
 function renderBookmarksCategoryTabs() {
   const container = $("bm-category-tabs");
@@ -763,7 +792,17 @@ function createCard(card, options) {
   if (options.rank) metaChildren.push(el("span", { class: "article-num", text: String(options.rank).padStart(2, "0") }));
   if (card.category) {
     const label = categoryLabel(card.category);
-    if (label) metaChildren.push(el("span", { class: "article-cat", text: label }));
+    if (label) {
+      metaChildren.push(
+        el("button", {
+          class: "article-cat article-cat-btn",
+          type: "button",
+          text: label,
+          "aria-label": label + " 카테고리 기사만 보기",
+          onClick: () => applyCategoryFromCard(card.category),
+        })
+      );
+    }
   }
   if (card.source && card.source.name) {
     metaChildren.push(el("span", { class: "meta-dot", text: "·" }));
@@ -1042,7 +1081,11 @@ function renderFeed() {
 
 async function loadFeed(reset) {
   const feed = state.feed;
-  if (feed.loading) return;
+  if (feed.loading) {
+    // 불러오는 중에 새 필터(카테고리 등)로 다시 요청되면, 현재 응답이 끝난 뒤 다시 불러온다.
+    if (reset) feed.pendingReset = true;
+    return;
+  }
   feed.loading = true;
   const loadMoreBtn = $("load-more");
   if (loadMoreBtn) loadMoreBtn.disabled = true;
@@ -1092,6 +1135,10 @@ async function loadFeed(reset) {
   } finally {
     feed.loading = false;
     if (loadMoreBtn) loadMoreBtn.disabled = false;
+    if (feed.pendingReset) {
+      feed.pendingReset = false;
+      loadFeed(true);
+    }
   }
 }
 
