@@ -21,7 +21,6 @@
 
       <nav class="nav" aria-label="주요 메뉴">
         <a href="#/feed" class="nav-link" data-nav="feed">뉴스</a>
-        <a href="#/radar" class="nav-link" data-nav="radar">레이더</a>
         <button id="chat-toggle" class="nav-link" type="button" aria-label="AI 질문 열기" aria-expanded="false">AI 질문</button>
         <a href="#/bookmarks" class="nav-link" data-nav="bookmarks">북마크</a>
         <a href="#/status" class="nav-link" data-nav="status">상태</a>
@@ -96,28 +95,6 @@
       <div id="feed" class="feed" aria-live="polite"></div>
       <div class="load-more-wrap">
         <button id="load-more" class="btn ghost hidden" type="button">기사 더 보기</button>
-      </div>
-    </section>
-
-    <!-- 주간 기술 레이더 -->
-    <section id="view-radar" class="view hidden" data-view="radar">
-      <div class="section-head">
-        <h2 id="radar-title">주간 기술 레이더</h2>
-        <span id="radar-week" class="muted small-text"></span>
-      </div>
-      <p class="muted small-text view-desc">한 주 동안 기사에 가장 많이 언급된 도구를 도입 추천(adopt) · 테스트 추천(trial) · 관망(assess)으로 분류합니다.</p>
-      <div class="radar-layout">
-        <div class="panel radar-canvas-wrap">
-          <canvas id="radar-canvas" width="520" height="520" aria-label="기술 레이더 차트"></canvas>
-        </div>
-        <div class="panel">
-          <h3 class="panel-title">이번 주 도구</h3>
-          <ul id="radar-list" class="radar-list"></ul>
-        </div>
-      </div>
-      <div class="panel">
-        <h3 class="panel-title">주간 다이제스트</h3>
-        <pre id="radar-digest" class="digest-pre"></pre>
       </div>
     </section>
 

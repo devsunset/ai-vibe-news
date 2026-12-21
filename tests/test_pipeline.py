@@ -36,7 +36,6 @@ from pipeline.publisher import (  # noqa: E402
     row_to_card,
 )
 from pipeline.push_notify import build_push_payload  # noqa: E402
-from pipeline.radar import detect_tools, previous_week_key  # noqa: E402
 from pipeline.scorer import compute_score, score_cluster  # noqa: E402
 from pipeline.summarizer import (  # noqa: E402
     ArticleInput,
@@ -183,7 +182,7 @@ class SummarizerTest(unittest.TestCase):
         self.assertEqual(len(fb["summary_3lines"]), 3)
 
 
-class ScorerAndRadarTest(unittest.TestCase):
+class ScorerTest(unittest.TestCase):
     def test_score_bounds(self):
         now = datetime(2026, 12, 21, 0, 0, tzinfo=timezone.utc)
         score, parts = compute_score(source_weight=26, published_at="2026-12-21T00:00:00Z",
@@ -194,14 +193,6 @@ class ScorerAndRadarTest(unittest.TestCase):
         self.assertIn("freshness", parts)
         zero, _ = compute_score(source_weight=0, published_at="2020-01-01T00:00:00Z", now=now)
         self.assertGreaterEqual(zero, 0)
-
-    def test_radar_helpers(self):
-        self.assertEqual(previous_week_key("2026-W52"), "2026-W51")
-        tools = detect_tools("Claude Code and Cursor with MCP servers on Ollama")
-        self.assertIn("Claude Code", tools)
-        self.assertIn("Cursor", tools)
-        self.assertIn("MCP", tools)
-        self.assertIn("Ollama", tools)
 
 
 class PublisherSqlTest(unittest.TestCase):
@@ -239,12 +230,7 @@ class PublisherSqlTest(unittest.TestCase):
             await pub.update_article_summary({**payload, "title_ko": "수정 제목", "summary_status": "done"})
             fts2 = await d1.query("SELECT COUNT(*) AS c FROM articles_fts WHERE articles_fts MATCH ?", ['"수정"*'])
             self.assertEqual(int(fts2[0]["c"]), 1)
-            # radar + digest
-            await pub.upsert_radar("2026-W51", [{"tool_name": "Codex", "ring": "trial", "delta": "new",
-                                                  "reason": "r", "score": 60.0, "mention_count": 1, "url": item.url}])
-            radar = await pub.fetch_radar("2026-W51")
-            self.assertEqual(len(radar), 1)
-            await pub.upsert_weekly_digest("2026-W51", "t", "md", [{"tool_name": "Codex"}])
+            # radar + digest 테이블은 미사용(레이더 기능 제거) — 핫캐시 4키만 쓰기
             await pub.finish_run(run_id, {"finished_at": "2026-12-21T00:01:00Z", "status": "ok", "items_new": 1})
             runs = await d1.query("SELECT * FROM crawler_runs WHERE id = ?", [run_id])
             self.assertEqual(runs[0]["status"], "ok")

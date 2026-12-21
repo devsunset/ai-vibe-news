@@ -29,7 +29,7 @@ on:
           - "false"
           - "true"
       weekly:
-        description: "주간 기술 레이더 강제 갱신"
+        description: "주간 유지보수 강제 실행 (--weekly · 콜드 티어링과 동일)"
         required: false
         default: "false"
         type: choice

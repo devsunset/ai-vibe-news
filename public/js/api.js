@@ -55,9 +55,6 @@ export const PRICING_LABELS = {
   paid: "유료",
 };
 
-export const RING_LABELS = { adopt: "도입 추천", trial: "테스트 추천", assess: "관망" };
-export const DELTA_LABELS = { up: "▲ 상승", down: "▼ 하락", new: "✦ 신규", same: "— 유지" };
-
 const memCache = new Map();
 const DEFAULT_TTL_MS = 45 * 1000;
 
@@ -161,11 +158,6 @@ export async function searchNews(params) {
   if (params.to) query.set("to", params.to);
   if (params.limit) query.set("limit", String(params.limit));
   return getCached("/api/search?" + query.toString(), DEFAULT_TTL_MS);
-}
-
-export async function getRadar(week) {
-  const path = "/api/radar" + (week ? "?week=" + encodeURIComponent(week) : "");
-  return getCached(path, 2 * 60 * 1000);
 }
 
 export async function getHealth() {

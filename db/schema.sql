@@ -111,7 +111,7 @@ CREATE TABLE IF NOT EXISTS source_health (
 );
 
 -- ---------------------------------------------------------------------
--- 4. 주간 기술 레이더 (Tech Radar)
+-- 4. 주간 기술 레이더 (Tech Radar) — 미사용 레거시(레이더 기능 제거, 테이블만 유지)
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS tech_radar (
   week_key     TEXT NOT NULL,                         -- 예: '2026-W51'

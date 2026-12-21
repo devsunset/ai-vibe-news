@@ -20,13 +20,13 @@ GEMINI_EMBED_MODEL = "text-embedding-004"
 # Turnstile 공개 사이트 키 (비공개 키 TURNSTILE_SECRET 은 secret 으로 등록)
 TURNSTILE_SITE_KEY = "<TURNSTILE_SITE_KEY>"
 
-# --- D1 (기사 + FTS5 + 소스 상태 + 투표 + 레이더) ---
+# --- D1 (기사 + FTS5 + 소스 상태 + 투표) ---
 [[d1_databases]]
 binding = "DB"
 database_name = "ai-vibe-news-db"
 database_id = "<D1_DATABASE_ID>"
 
-# --- KV (일 4회 배치 핫 캐시 전용: today_top5 / home_page1 / tech_radar / latest_meta) ---
+# --- KV (일 4회 배치 핫 캐시 전용: today_top5 / home_page1 / dates_index / latest_meta) ---
 [[kv_namespaces]]
 binding = "KV"
 id = "<KV_NAMESPACE_ID>"

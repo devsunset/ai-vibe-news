@@ -5,7 +5,6 @@ import {
   fetchNews,
   fetchDates,
   searchNews,
-  getRadar,
   getHealth,
   voteArticle,
   safeHttpsUrl,
@@ -14,8 +13,6 @@ import {
   CATEGORY_LABELS,
   normalizeCategoryKey,
   PRICING_LABELS,
-  RING_LABELS,
-  DELTA_LABELS,
 } from "./api.js?v=1.0.0";
 import {
   getBookmarks,
@@ -910,109 +907,6 @@ async function loadSearch(q) {
 }
 
 // ---------------------------------------------------------------------------
-// 주간 기술 레이더
-// ---------------------------------------------------------------------------
-function drawRadar(canvas, items) {
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-  const size = canvas.width;
-  const cx = size / 2;
-  const cy = size / 2;
-  const maxR = size * 0.4;
-  ctx.clearRect(0, 0, size, size);
-  const styles = getComputedStyle(document.documentElement);
-  const textColor = (styles.getPropertyValue("--ink") || "#18181b").trim();
-  const borderColor = (styles.getPropertyValue("--border-strong") || "#d4d4d8").trim();
-  const accentColor = (styles.getPropertyValue("--accent") || "#1d4ed8").trim();
-  const goodColor = (styles.getPropertyValue("--good") || "#15803d").trim();
-  const badColor = (styles.getPropertyValue("--bad") || "#b91c1c").trim();
-  const mutedColor = (styles.getPropertyValue("--muted") || "#71717a").trim();
-
-  ctx.lineWidth = 1;
-  ctx.strokeStyle = borderColor;
-  ctx.fillStyle = "transparent";
-  const rings = [maxR, maxR * 0.66, maxR * 0.33];
-  for (let i = 0; i < rings.length; i++) {
-    ctx.beginPath();
-    ctx.arc(cx, cy, rings[i], 0, Math.PI * 2);
-    ctx.stroke();
-  }
-  ctx.beginPath();
-  ctx.moveTo(cx - maxR, cy);
-  ctx.lineTo(cx + maxR, cy);
-  ctx.moveTo(cx, cy - maxR);
-  ctx.lineTo(cx, cy + maxR);
-  ctx.stroke();
-
-  ctx.fillStyle = textColor;
-  ctx.font = "500 12px sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText("도입 추천", cx, cy - maxR - 8);
-  ctx.fillText("테스트 추천", cx, cy - maxR * 0.66 - 8);
-  ctx.fillText("관망", cx, cy - maxR * 0.33 - 8);
-
-  const ringRadius = { adopt: maxR * 0.84, trial: maxR * 0.5, assess: maxR * 0.18 };
-  const colors = { up: goodColor, new: accentColor, down: badColor, same: mutedColor };
-  ctx.textAlign = "left";
-  ctx.font = "600 12px sans-serif";
-  const count = items.length;
-  for (let i = 0; i < count; i++) {
-    const item = items[i];
-    const angle = (Math.PI * 2 * i) / Math.max(1, count) - Math.PI / 2;
-    const r = ringRadius[item.ring] || ringRadius.assess;
-    const x = cx + Math.cos(angle) * r;
-    const y = cy + Math.sin(angle) * r;
-    ctx.beginPath();
-    ctx.arc(x, y, 5, 0, Math.PI * 2);
-    ctx.fillStyle = colors[item.delta] || colors.same;
-    ctx.fill();
-    const name = String(item.tool_name || "");
-    const label = name.length > 14 ? name.slice(0, 13) + "…" : name;
-    ctx.fillStyle = textColor;
-    ctx.fillText(label, x + 9, y + 4);
-  }
-}
-
-async function loadRadar() {
-  const listEl = $("radar-list");
-  const digestEl = $("radar-digest");
-  const weekEl = $("radar-week");
-  const canvas = $("radar-canvas");
-  if (listEl) listEl.replaceChildren(el("li", { text: "불러오는 중…" }));
-  try {
-    const data = await getRadar();
-    if (weekEl) weekEl.textContent = data.week_key ? data.week_key : "";
-    const items = Array.isArray(data.items) ? data.items : [];
-    if (canvas) drawRadar(canvas, items);
-    if (listEl) {
-      listEl.replaceChildren();
-      if (!items.length) listEl.appendChild(el("li", { text: "이번 주 레이더 데이터가 없습니다." }));
-      for (let i = 0; i < items.length; i++) {
-        const item = items[i];
-        listEl.appendChild(
-          el("li", {}, [
-            el("span", {}, [
-              el("strong", { text: item.tool_name || "" }),
-              " ",
-              el("span", { class: "ring-" + (item.ring || "assess"), text: RING_LABELS[item.ring] || item.ring || "" }),
-            ]),
-            el("span", { class: "muted small-text", text: (DELTA_LABELS[item.delta] || item.delta || "") + " · " + (item.reason || "") }),
-          ])
-        );
-      }
-    }
-    if (digestEl) {
-      const markdown = (data.digest && data.digest.report_md) || data.report_md || "";
-      digestEl.textContent = markdown || "주간 다이제스트가 아직 생성되지 않았습니다.";
-    }
-  } catch (err) {
-    if (listEl) listEl.replaceChildren(el("li", { text: "레이더를 불러오지 못했습니다." }));
-    if (digestEl) digestEl.textContent = "";
-    showToast("레이더를 불러오지 못했습니다.", true);
-  }
-}
-
-// ---------------------------------------------------------------------------
 // 소스 & 상태
 // ---------------------------------------------------------------------------
 async function loadStatus() {
@@ -1137,7 +1031,12 @@ function parseRoute() {
 
 function onRouteChange() {
   const route = parseRoute();
-  const views = ["feed", "radar", "bookmarks", "status", "search"];
+  if (route.path === "radar") {
+    // 제거된 레이더 화면으로 직접 접속하면 피드로 보낸다.
+    location.replace("#/feed");
+    return;
+  }
+  const views = ["feed", "bookmarks", "status", "search"];
   const view = views.indexOf(route.path) >= 0 ? route.path : "feed";
   state.view = view;
 
@@ -1156,8 +1055,6 @@ function onRouteChange() {
       renderFeed();
       updateFeedHeading();
     }
-  } else if (view === "radar") {
-    loadRadar();
   } else if (view === "bookmarks") {
     renderBookmarks();
   } else if (view === "status") {
@@ -1181,7 +1078,6 @@ function initEvents() {
     themeToggle.addEventListener("click", () => {
       const current = document.documentElement.getAttribute("data-theme");
       applyTheme(current === "dark" ? "light" : "dark");
-      if (state.view === "radar") loadRadar();
     });
   }
 

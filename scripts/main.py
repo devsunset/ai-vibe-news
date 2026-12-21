@@ -45,7 +45,6 @@ from pipeline.publisher import (  # noqa: E402
     row_to_card,
 )
 from pipeline.push_notify import build_push_payload, run_push_dispatch  # noqa: E402
-from pipeline.radar import generate_weekly_radar, should_refresh_weekly  # noqa: E402
 from pipeline.scorer import compute_score, score_cluster  # noqa: E402
 from pipeline.summarizer import ArticleInput, Summarizer, fallback_summary, normalize_category  # noqa: E402
 
@@ -125,6 +124,14 @@ def load_fixture_items(path: Path = FIXTURES_PATH) -> list[RawItem]:
 
 def _iso(dt: datetime) -> str:
     return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def should_refresh_weekly(now: datetime | None = None, force: bool = False) -> bool:
+    """일요일(KST) 배치에서 주간 콜드 티어링을 갱신한다."""
+    if force:
+        return True
+    now = now or datetime.now(timezone.utc)
+    return now.astimezone(KST).weekday() == 6
 
 
 def min_published_cutoff_iso(min_date: str) -> str:
@@ -471,43 +478,16 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
                 with contextlib.suppress(Exception):
                     await publisher.mark_embedding([p["id"] for p in vector_ready], "failed")
 
-        # -------- 7) 주간 기술 레이더 --------
-        radar_payload: dict[str, Any] | None = None
-        try:
-            if dry or should_refresh_weekly(now, force=bool(args.weekly)):
-                radar = await generate_weekly_radar(publisher, now)
-                radar_payload = {
-                    "week_key": radar["week_key"], "title": radar["title"],
-                    "generated_at": radar["generated_at"], "items": radar["items"],
-                    "top_tools": radar["top_tools"], "report_md": radar["report_md"],
-                }
-            else:
-                wk = week_key_for(_iso(now))
-                rows = await publisher.fetch_radar(wk)
-                if rows:
-                    radar_payload = {
-                        "week_key": wk, "generated_at": _iso(now),
-                        "items": [{k: r.get(k) for k in ("tool_name", "ring", "delta", "reason", "score", "mention_count", "url")} for r in rows],
-                    }
-                else:
-                    radar = await generate_weekly_radar(publisher, now)
-                    radar_payload = {"week_key": radar["week_key"], "title": radar["title"],
-                                     "generated_at": radar["generated_at"], "items": radar["items"],
-                                     "top_tools": radar["top_tools"], "report_md": radar["report_md"]}
-        except Exception as exc:  # noqa: BLE001
-            log.warning("radar generation failed: %s", exc)
-            radar_payload = {"week_key": week_key_for(_iso(now)), "items": [], "error": f"{type(exc).__name__}: {exc}"}
-
-        # -------- 8) 콜드 티어링 (90일 → R2) --------
+        # -------- 7) 콜드 티어링 (90일 → R2) --------
         cold_stats: dict[str, Any] | None = None
-        if args.cold_tier or (not dry and should_refresh_weekly(now)):
+        if args.cold_tier or args.weekly or (not dry and should_refresh_weekly(now)):
             try:
                 archive = None if dry else R2Archive()
                 cold_stats = await run_cold_tier(d1, None if dry else vectorize, archive, dry_run=dry)
             except Exception as exc:  # noqa: BLE001
                 cold_stats = {"error": f"{type(exc).__name__}: {exc}"}
 
-        # -------- 9) 속보 텔레그램 + Web Push (Actions 의 pywebpush) --------
+        # -------- 8) 속보 텔레그램 + Web Push (Actions 의 pywebpush) --------
         breaking_cards = [row_to_card(p) for p in payloads if int(p.get("is_breaking") or 0) == 1 or float(p.get("score") or 0) >= 90]
         push_stats: dict[str, Any] = {"skipped": True}
         if not dry and not args.no_push:
@@ -525,7 +505,7 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
             except Exception as exc:  # noqa: BLE001
                 push_stats = {"error": f"{type(exc).__name__}: {exc}"}
 
-        # -------- 10) 실행 기록 + source_health 저장 --------
+        # -------- 9) 실행 기록 + source_health 저장 --------
         finished_iso = _iso(datetime.now(timezone.utc))
         if fetch_stats["failed"] == 0:
             status = "ok"
@@ -547,7 +527,7 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
         if not dry and status == "failed":
             await notifier.send("🚨 ai-vibe-news 크롤러 전체 실패: 모든 소스에서 기사를 가져오지 못했습니다. /api/health 를 확인하세요.")
 
-        # -------- 11) KV 핫 캐시 (일 4회 배치 × 4키 = 16쓰기/일) --------
+        # -------- 10) KV 핫 캐시 (일 4회 배치 × 4키 = 16쓰기/일) --------
         top5 = await publisher.fetch_top5()
         # 첫 화면에서 30개 이상을 바로 읽을 수 있도록 핫 캐시에 60건을 담는다(API limit 최대 100).
         # 기본 정렬이 최신순(latest)이므로 home_page1 도 published_at DESC 최신순으로 저장한다(today_top5 는 score DESC 유지).
@@ -558,7 +538,7 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
         meta = {
             "generated_at": finished_iso,
             "total_articles": total_articles,
-            "week_key": radar_payload.get("week_key") if radar_payload else None,
+            "week_key": week_key_for(finished_iso),
             "last_run": {
                 "status": status, "finished_at": finished_iso, "sources_ok": fetch_stats["ok"],
                 "sources_failed": fetch_stats["failed"], "sources_skipped": fetch_stats["skipped"],
@@ -566,9 +546,9 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
             },
             "sources_open": [s.source_id for s in breaker.open_sources()],
         }
-        kv_writes = await publisher.write_hot_cache(top5, home_page1, radar_payload or {}, meta, dates_index=dates_index)
+        kv_writes = await publisher.write_hot_cache(top5, home_page1, meta, dates_index=dates_index)
 
-        # -------- 12) 로컬 SQLite 스모크 검증(FTS5 트리거 결과 확인) --------
+        # -------- 11) 로컬 SQLite 스모크 검증(FTS5 트리거 결과 확인) --------
         fts_check: dict[str, Any] = {}
         try:
             rows = await d1.query("SELECT COUNT(*) AS c FROM articles_fts WHERE articles_fts MATCH ?", ['"vibe"*'])
@@ -613,11 +593,6 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
             },
             "score_samples": score_samples,
             "embedding": embed_stats,
-            "radar": {
-                "week_key": radar_payload.get("week_key") if radar_payload else None,
-                "tools": len(radar_payload.get("items") or []) if radar_payload else 0,
-                "top_tools": (radar_payload.get("top_tools") or [])[:5] if radar_payload else [],
-            },
             "cold_tier": cold_stats,
             "push": push_stats,
             "kv_hot_cache": {"keys_written": kv_writes, "store_keys": sorted(getattr(kv, "store", {}).keys()) if dry else KV_HOT_KEYS_HINT},
@@ -635,14 +610,14 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
             await client.aclose()
 
 
-KV_HOT_KEYS_HINT = ["dates_index", "home_page1", "latest_meta", "tech_radar", "today_top5"]
+KV_HOT_KEYS_HINT = ["dates_index", "home_page1", "latest_meta", "today_top5"]
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="ai-vibe-news v3.1 pipeline")
     parser.add_argument("--dry-run", action="store_true", help="네트워크/Cloudflare 없이 로컬 SQLite 로 스모크 테스트")
     parser.add_argument("--max-articles", type=int, default=80, help="한 실행에서 요약·적재할 최대 클러스터 수 (기본 80)")
-    parser.add_argument("--weekly", action="store_true", help="주간 기술 레이더 강제 갱신")
+    parser.add_argument("--weekly", action="store_true", help="주간 콜드 티어링 강제 실행 (--cold-tier 와 동일)")
     parser.add_argument("--cold-tier", action="store_true", help="90일 콜드 티어링 강제 실행")
     parser.add_argument("--no-push", action="store_true", help="Web Push 발송 생략")
     parser.add_argument("--push-now", action="store_true", help="아침 시간이 아니어도 데일리 푸시 발송")

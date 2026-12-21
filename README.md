@@ -20,7 +20,6 @@ GitHub Actions (크롤링 · 4단 에이전트 · 임베딩 · Web Push) ──�
 | 📰 **오늘의 뉴스** | 크롤링 기사 중심 메인 화면 — 상단 필터 딱 2줄(카테고리 1줄 가로 스와이프 밑줄 탭 8종: LLM·신규모델 / 오픈소스·논문 / 코딩도구·IDE / 에이전트·MCP / 인프라·호스팅 / 로컬AI·하드웨어 / 보안·규제 / 활용·사례 + 전체, 날짜 드롭다운(오늘·어제·지난 날짜·전체, KST) × 정렬(최신순·인기순)), 첫 페이지 40건(최대 100) + 커서 무한 스크롤, 날짜별·카테고리별 건수 표시 |
 | 🔎 **하이브리드 검색** | D1 FTS5(BM25) top15 + Vectorize 시맨틱 top15 → RRF 병합 |
 | 💬 **RAG 뉴스 챗** | 기사 Top 5 를 근거로 Gemini 2.5 Flash 답변을 SSE 스트리밍으로 인용 |
-| 🧭 **주간 기술 레이더** | 도입 추천/테스트 추천/관망 4분면 + 전주 대비 delta(상승/하락/신규) + 주간 다이제스트 |
 | 🔔 **Web Push · 텔레그램** | VAPID Web Push(아침 Top 5 + 속보), 90점+ 속보·크롤러 장애 텔레그램 경보 |
 | 🧩 **과장(Hype) 필터** | 실용 지수(1~10) vs 과장 지수(1~10), 무료/무료 티어/유료 배지, 난이도 배지 |
 | 🛠 **원클릭 스니펫** | 본문에서 검증된 CLI 명령·패키지·GitHub 저장소·MCP 설정 JSON 복사 |
@@ -65,7 +64,6 @@ ai-vibe-news/
 │   │   ├── summarizer.py                   # Agent 3: Gemini→Groq→GitHub Models + Pydantic 검증
 │   │   ├── scorer.py                       # 소스·신선도·반응·키워드·실용/과장 복합 점수
 │   │   ├── embeddings.py                   # ③ 배치 임베딩 (Gemini text-embedding-004)
-│   │   ├── radar.py                        # Agent 4: 주간 기술 레이더 + 다이제스트
 │   │   ├── publisher.py                    # D1/KV/Vectorize REST 클라이언트 + dry-run SQLite
 │   │   ├── cold_tier.py                    # ④ 90일 → R2 아카이브 후 D1/Vectorize 정리
 │   │   ├── push_notify.py                  # ① pywebpush 발송 (Actions 전담)
@@ -75,7 +73,7 @@ ai-vibe-news/
 ├── functions/api/
 │   ├── _middleware.js                      # ② Cache API 레이트 리밋 + 보안 헤더
 │   ├── _lib/{http,serialize,rate_limit,embed,rrf,retrieval}.js
-│   ├── news.js  search.js  chat.js  vote.js  radar.js  push.js  health.js
+│   ├── news.js  search.js  chat.js  vote.js  push.js  health.js
 ├── public/
 │   ├── index.html  _headers  manifest.json  sw.js
 │   ├── css/style.css                       # 반응형 다크/라이트
@@ -107,7 +105,7 @@ python3 scripts/main.py --dry-run
 
 `--dry-run` 은 12개 픽스처(중복 클러스터 2쌍·프롬프트 인젝션·환각 스니펫 포함)로
 수집→클러스터링→요약(모의 LLM)→Exact/Regex 스니펫 검증→점수→SQLite 적재→FTS5 검색→
-레이더 생성→KV 핫캐시(Noop)까지 전 단계를 실행하고 JSON 리포트를 출력합니다.
+KV 핫캐시(Noop)까지 전 단계를 실행하고 JSON 리포트를 출력합니다.
 
 ```bash
 # 스키마 단독 검증 (Python 내장 sqlite3, FTS5 3종 트리거 동작 확인)
@@ -199,7 +197,6 @@ npx wrangler pages secret put VAPID_PUBLIC_KEY --project-name ai-vibe-news
    - `https://ai-vibe-news.pages.dev/api/health` — 소스별 회로 상태
    - `https://ai-vibe-news.pages.dev/api/news?limit=5`
    - `https://ai-vibe-news.pages.dev/api/search?q=무료+우분투`
-   - `https://ai-vibe-news.pages.dev/api/radar`
 
 ## 5. API 한눈에 보기
 
@@ -209,7 +206,6 @@ npx wrangler pages secret put VAPID_PUBLIC_KEY --project-name ai-vibe-news
 | GET | `/api/search?q=&category=&from=&to=&limit=` | FTS5 + Vectorize 하이브리드 RRF 검색 |
 | POST | `/api/chat` | `{question, history?}` → SSE(`event: sources` → Gemini 패스스루 → `event: done`) |
 | POST | `/api/vote` | `{article_id, turnstile_token}` — Turnstile 필수, IP 해시 원장 중복 방지 |
-| GET | `/api/radar?week=YYYY-Www` | 주간 기술 레이더 + 다이제스트 (KV 핫캐시 우선) |
 | GET/POST/DELETE | `/api/push` | VAPID 공개키 조회 / 구독 저장 / 구독 해제 (발송은 Actions) |
 | GET | `/api/health` | 소스별 Circuit 상태 · 마지막 실행 · 기사 수 · Turnstile 공개키 |
 

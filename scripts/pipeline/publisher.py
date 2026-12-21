@@ -3,9 +3,9 @@
 * GitHub 저장소에는 코드만 커밋한다. 수집 결과는 Git 커밋 없이 Cloudflare REST API
   로 직접 적재한다(publisher 는 Cloudflare HTTP API 만 사용, wrangler 불필요).
 * D1 쓰기는 (a) 신규 기사 INSERT OR IGNORE 멱등 Upsert, (b) 상태 업데이트,
-  (c) source_health / crawler_runs / radar 기록으로만 한정한다. 조회수 쓰기 없음.
-* KV 는 배치가 끝날 때 핫 캐시 키 5개(today_top5, home_page1, tech_radar,
-  latest_meta, dates_index)만 덮어쓴다 → 일 4회 배치 기준 KV 쓰기 20회(무료 한도 내).
+  (c) source_health / crawler_runs 기록으로만 한정한다. 조회수 쓰기 없음.
+* KV 는 배치가 끝날 때 핫 캐시 키 4개(today_top5, home_page1, latest_meta, dates_index)만
+  덮어쓴다 → 일 4회 배치 기준 KV 쓰기 16회(무료 한도 내).
 * `dry_run=True` 이면 로컬 SQLite(:memory:)에 같은 스키마로 실제 SQL 을 실행해
   문법·트리거·제약을 검증한다.
 """
@@ -26,7 +26,7 @@ except ImportError:  # pragma: no cover
 
 CF_API = "https://api.cloudflare.com/client/v4"
 
-KV_HOT_KEYS = ("today_top5", "home_page1", "tech_radar", "latest_meta", "dates_index")
+KV_HOT_KEYS = ("today_top5", "home_page1", "latest_meta", "dates_index")
 # 8종 카테고리 (표시 순서 = UI 탭 순서)
 CATEGORY_KEYS = ("llm", "opensource", "coding", "agent", "infra", "local", "security", "cases")
 # 과거 4~5종 카테고리(models/tools/mcp 등)와 별칭 → 8종 매핑
@@ -527,45 +527,13 @@ class Publisher:
             ],
         )
 
-    # ---- radar / weekly digest ----
-    async def upsert_radar(self, week_key: str, rows: list[dict[str, Any]]) -> None:
-        for r in rows:
-            await self.d1.execute(
-                "INSERT INTO tech_radar (week_key, tool_name, ring, delta, reason, score, mention_count, url) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
-                "ON CONFLICT(week_key, tool_name) DO UPDATE SET ring = excluded.ring, delta = excluded.delta, "
-                "reason = excluded.reason, score = excluded.score, mention_count = excluded.mention_count, "
-                "url = excluded.url",
-                [week_key, r["tool_name"], r["ring"], r.get("delta", "same"), r.get("reason", ""),
-                 float(r.get("score", 0)), int(r.get("mention_count", 0)), r.get("url")],
-            )
-
-    async def fetch_radar(self, week_key: str) -> list[dict[str, Any]]:
-        return await self.d1.query(
-            "SELECT week_key, tool_name, ring, delta, reason, score, mention_count, url "
-            "FROM tech_radar WHERE week_key = ? ORDER BY score DESC", [week_key]
-        )
-
-    async def latest_radar_week(self) -> str | None:
-        rows = await self.d1.query("SELECT week_key FROM tech_radar ORDER BY week_key DESC LIMIT 1")
-        return str(rows[0]["week_key"]) if rows else None
-
-    async def upsert_weekly_digest(self, week_key: str, title: str, report_md: str, top_tools: list[Any]) -> None:
-        await self.d1.execute(
-            "INSERT INTO weekly_digests (week_key, title, report_md, top_tools_json) VALUES (?, ?, ?, ?) "
-            "ON CONFLICT(week_key) DO UPDATE SET title = excluded.title, report_md = excluded.report_md, "
-            "top_tools_json = excluded.top_tools_json",
-            [week_key, title, report_md, json.dumps(top_tools, ensure_ascii=False)],
-        )
-
     # ---- KV hot cache (배치 전용) ----
     async def write_hot_cache(self, today_top5: list[dict[str, Any]], home_page1: list[dict[str, Any]],
-                              radar: dict[str, Any], meta: dict[str, Any],
+                              meta: dict[str, Any],
                               dates_index: list[dict[str, Any]] | None = None) -> int:
         payloads = {
             "today_top5": {"generated_at": meta.get("generated_at"), "items": today_top5},
             "home_page1": {"generated_at": meta.get("generated_at"), "items": home_page1},
-            "tech_radar": radar,
             "latest_meta": meta,
             "dates_index": {"generated_at": meta.get("generated_at"), "dates": dates_index or []},
         }

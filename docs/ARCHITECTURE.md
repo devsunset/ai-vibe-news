@@ -24,21 +24,20 @@
   │                     Pydantic 엄격 스키마(항목별 실패 시 pending) · 8건 배치 · <article_content> 샌드박스
   ├─ Scorer           : 소스 가중치 + 최신성 감쇠(반감기 18h) + 커뮤니티 반응 + 바이브 키워드
   │                     + 실용/과장(Hype) 보정 + 클러스터/투표 가산 → 0~100
-  ├─ 임베딩(배치)     : Gemini text-embedding-004 (768d) — Workers AI Neurons 미사용
-  └─ Agent 4 Radar    : 주간 도구 언급 집계 → adopt/trial/assess 4분면 + delta + 주간 다이제스트
+  └─ 임베딩(배치)     : Gemini text-embedding-004 (768d) — Workers AI Neurons 미사용
         │
         ├─► Cloudflare REST API 직접 적재 (Git 커밋 없음)
-        │     D1(articles · source_health · crawler_runs · tech_radar · weekly_digests)
+        │     D1(articles · source_health · crawler_runs · vote_ledger)
         │     + Vectorize upsert + KV 핫캐시 4키 + R2(90일 아카이브)
         ├─► Telegram Bot (90점+ 속보 · Circuit OPEN 경보 · 전체 실패 경보)
         └─► Web Push (Actions 안 Python pywebpush, VAPID + AES-GCM) — 07시 데일리 Top 5 + 속보
         │
         ▼
 [Cloudflare Pages (public/) + Pages Functions (functions/api/)]
-  ├─ SPA/PWA: 모바일 퍼스트 반응형(라이트 기본·다크 지원) 에디토리얼 기사 리스트, 날짜(KST)·카테고리 필터, 기술 레이더 canvas, AI 질문(RAG) 패널, 북마크/메모
-  ├─ Functions: news · search · chat(SSE) · vote(Turnstile) · radar · push · health
-  ├─ D1 (5GB): articles + articles_fts(FTS5, 3종 트리거) + source_health + tech_radar + push/subs
-  ├─ KV (읽기 10만/일, 쓰기 1,000/일): today_top5 · home_page1 · tech_radar · latest_meta 만 사용
+  ├─ SPA/PWA: 모바일 퍼스트 반응형(라이트 기본·다크 지원) 에디토리얼 기사 리스트, 날짜(KST)·카테고리 필터, AI 질문(RAG) 패널, 북마크/메모
+  ├─ Functions: news · search · chat(SSE) · vote(Turnstile) · push · health
+  ├─ D1 (5GB): articles + articles_fts(FTS5, 3종 트리거) + source_health + push/subs
+  ├─ KV (읽기 10만/일, 쓰기 1,000/일): today_top5 · home_page1 · dates_index · latest_meta 만 사용
   ├─ Vectorize: 768d(gemini-768) 또는 1024d(bge-m3-1024) 코사인 인덱스
   ├─ Workers AI: 기본 모드에서 0회 호출(bge-m3-1024 모드에서만 실시간 질의 임베딩 1회)
   └─ R2 (10GB): archive/YYYY-MM.json.gz 월별 콜드 아카이브
@@ -61,7 +60,7 @@
 
 ### ② KV 일 1,000 쓰기 한도 보존 — 핫캐시 전용
 
-- 배치 종료 시 `Publisher.write_hot_cache()` 가 **4키**만 PUT: `today_top5`, `home_page1`, `tech_radar`, `latest_meta`.
+- 배치 종료 시 `Publisher.write_hot_cache()` 가 **4키**만 PUT: `today_top5`, `home_page1`, `dates_index`, `latest_meta`.
   하루 4회 배치 기준 **16회/일** (< 20회 보장).
 - Rate Limit 은 KV 를 쓰지 않습니다. `functions/api/_middleware.js` → `_lib/rate_limit.js` 가
   **Cloudflare Cache API(`caches.default`)** 에 합성 GET 키(`https://ratelimit.ai-vibe-news.internal/<rule>/<ip>/<bucket>`)
@@ -92,7 +91,7 @@
 ### ④ D1 Write Lock / FTS5 인덱스 깨짐 / 용량 팽창 방지
 
 - **조회수(views) 컬럼 없음**: 트래픽 통계는 Cloudflare Web Analytics(무료) 사용. D1 쓰기는
-  (a) 신규 기사 `INSERT OR IGNORE`, (b) pending 요약 업데이트, (c) source_health / crawler_runs / radar,
+  (a) 신규 기사 `INSERT OR IGNORE`, (b) pending 요약 업데이트, (c) source_health / crawler_runs,
   (d) '유용해요' 투표(Turnstile 검증 + `vote_ledger` 원장)로만 한정.
 - **FTS5 3종 트리거** (`db/schema.sql`): `articles_ai`(AFTER INSERT), `articles_ad`(AFTER DELETE),
   `articles_au`(AFTER UPDATE OF title_ko, title_orig, summary_json, tags_json). external content 규약(`'delete'` 커맨드)을
@@ -143,8 +142,8 @@
 | `articles` | 기사 카드 | `id`, `url_hash` UNIQUE, `cluster_id`, `title_ko/orig`, `summary_json`, `category`(llm/opensource/coding/agent/infra/local/security/cases 8종 — 과거 models→llm, tools→coding, mcp→agent 로 정규화), `difficulty`, `tags_json`, `source_*`, `url` UNIQUE, `related_urls_json`, `score`, `votes`, `published_at`, `summary_status`(done/pending/fallback), `utility_score`, `hype_score`, `pricing_tier`, `is_breaking`, `extracted_snippets_json`, `week_key`, `embedding_status` — **views 없음** |
 | `articles_fts` | FTS5 external content | `title_ko, title_orig, summary_json, tags_json`, `content='articles'`, `content_rowid='rowid'`, `unicode61 remove_diacritics 2` |
 | `source_health` | Circuit Breaker | `source_id` PK, `circuit_state`(CLOSED/OPEN/HALF_OPEN), `consecutive_failures`, `opened_at`, `last_*`, `total_*` |
-| `tech_radar` | 주간 레이더 | PK(`week_key`, `tool_name`), `ring`(adopt/trial/assess), `delta`(up/down/new/same), `reason`, `score`, `mention_count`, `url` |
-| `weekly_digests` | 주간 리포트 | `week_key` PK, `title`, `report_md`, `top_tools_json` |
+| `tech_radar` | 미사용 레거시(레이더 기능 제거) | PK(`week_key`, `tool_name`), `ring`, `delta`, `reason`, `score`, `mention_count`, `url` |
+| `weekly_digests` | 미사용 레거시(레이더 기능 제거) | `week_key` PK, `title`, `report_md`, `top_tools_json` |
 | `push_subscriptions` | Web Push 구독 | `id` PK, `endpoint` UNIQUE, `p256dh`, `auth`, `active`, `fail_count`, `last_seen_at` |
 | `subscribers` | 뉴스레터/매직링크(선택) | `id`, `email` UNIQUE, `verified`, `verify_token`, `unsubscribe_token` |
 | `crawler_runs` | 배치 실행 기록 | `status`(running/ok/partial/failed), 소스/기사/벡터 카운트, `notes` |
@@ -189,9 +188,6 @@
 - `voter_hash = sha256(ip + "|" + (VOTE_SALT || 기본값))[:32]`.
 - 응답 `{ok, article_id, votes, already_voted}`. 투표 원장은 `INSERT OR IGNORE`, 증가는 `UPDATE ... RETURNING votes`.
 
-### GET `/api/radar?week=YYYY-Www`
-- week 미지정 시 KV `tech_radar` → D1 최신 주차. 응답 `{week_key, items:[...], digest:{title, report_md, top_tools}}`.
-
 ### `/api/push`
 - `GET` → `{enabled, publicKey}` (VAPID 공개키).
 - `POST` → `{subscription:{endpoint, keys:{p256dh, auth}}}` (같은 형태를 최상위에 보내도 허용).
@@ -208,12 +204,12 @@
 
 | 파일 | 역할 |
 | --- | --- |
-| `index.html` | 시맨틱 SPA 셸(뉴스 피드·레이더·북마크·검색·상태 뷰, 챗 패널, 토스트). 인라인 스크립트/스타일 없음 |
+| `index.html` | 시맨틱 SPA 셸(뉴스 피드·북마크·검색·상태 뷰, 챗 패널, 토스트). 인라인 스크립트/스타일 없음 |
 | `_headers` | CSP(`default-src 'self'`, `script-src 'self' https://challenges.cloudflare.com`, `frame-ancestors 'none'` 등), HSTS, X-Frame-Options DENY, Permissions-Policy |
 | `manifest.json` | PWA 매니페스트(standalone, SVG 아이콘 any/maskable) |
 | `sw.js` | 앱 셸 오프라인 캐시(정적 자산·내비게이션 모두 network-first — 성공 시 캐시 갱신, 오프라인 시에만 캐시 폴백, API network-only), `push` / `notificationclick` / `pushsubscriptionchange` |
 | `js/api.js` | fetch 래퍼(45초 메모리 캐시), `safeHttpsUrl()`, SSE `streamChat()` 파서, 라벨 상수 |
-| `js/app.js` | 해시 라우터, 날짜·카테고리 필터, 기사 리스트/레이더 canvas/상태/북마크 렌더링, Turnstile 투표, 테마, "/" 단축키 |
+| `js/app.js` | 해시 라우터(#/radar는 #/feed로 리다이렉트), 날짜·카테고리 필터, 기사 리스트/상태/북마크/검색 렌더링, Turnstile 투표, 테마, "/" 단축키 |
 | `js/bookmarks.js` | localStorage 북마크 + 메모 + JSON 내보내기/가져오기(https URL·id 검증) |
 | `js/chat.js` | RAG 챗 UI — sources/토큰 스트림 점진 렌더링, 출처 링크 https 검증 |
 | `js/push.js` | PushManager 구독/해제, VAPID 공개키 변환, `/api/push` 등록 |
@@ -235,7 +231,7 @@ Turnstile 스크립트는 투표 시점에만 동적 로드(CSP 허용 도메인
 - `pip-audit -r scripts/requirements.txt --strict` 로 공급망 취약점 스캔.
 - `scripts/state/etags.json` 은 Actions cache(`restore-keys: etags-${{ runner.os }}-`)로 유지.
 - 실행 주기 메모: **아침 배치(KST 07시)** 에 데일리 Top 5 Web Push 를 보내고, 90점 이상/`is_breaking` 기사는
-  어느 배치에서든 속보 푸시 + 텔레그램을 보냅니다. 일요일 배치에서 주간 레이더 갱신 + 90일 콜드 티어링이 자동 실행됩니다.
+  어느 배치에서든 속보 푸시 + 텔레그램을 보냅니다. 일요일 배치에서 90일 콜드 티어링이 자동 실행됩니다.
 
 ---
 
