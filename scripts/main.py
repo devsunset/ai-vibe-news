@@ -44,7 +44,6 @@ from pipeline.publisher import (  # noqa: E402
     build_article_payload,
     row_to_card,
 )
-from pipeline.push_notify import build_push_payload, run_push_dispatch  # noqa: E402
 from pipeline.scorer import compute_score, score_cluster  # noqa: E402
 from pipeline.summarizer import ArticleInput, Summarizer, fallback_summary, normalize_category  # noqa: E402
 
@@ -498,23 +497,14 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
             except Exception as exc:  # noqa: BLE001
                 cold_stats = {"error": f"{type(exc).__name__}: {exc}"}
 
-        # -------- 8) 속보 텔레그램 + Web Push (Actions 의 pywebpush) --------
+        # -------- 8) 속보 텔레그램 알림 (Web Push 발송은 2026-12-21 제거) --------
         breaking_cards = [row_to_card(p) for p in payloads if int(p.get("is_breaking") or 0) == 1 or float(p.get("score") or 0) >= 90]
-        push_stats: dict[str, Any] = {"skipped": True}
-        if not dry and not args.no_push:
+        push_stats: dict[str, Any] = {"disabled": True, "reason": "web push removed"}
+        if not dry and breaking_cards:
             try:
-                kst_hour = now.astimezone(KST).hour
-                if 6 <= kst_hour < 9 or args.push_now:
-                    top_rows = await publisher.fetch_top5()
-                    push_stats = await run_push_dispatch(d1, payload=build_push_payload(top_rows))
-                else:
-                    push_stats = {"skipped": True, "reason": "not morning run (use --push-now)"}
-                if breaking_cards:
-                    breaking_payload = build_push_payload([row_to_card(p) for p in payloads if int(p.get("is_breaking") or 0) == 1 or float(p.get("score") or 0) >= 90], breaking=True)
-                    push_stats["breaking"] = await run_push_dispatch(d1, payload=breaking_payload)
-                    await notifier.send(format_breaking_alert(breaking_cards))
+                await notifier.send(format_breaking_alert(breaking_cards))
             except Exception as exc:  # noqa: BLE001
-                push_stats = {"error": f"{type(exc).__name__}: {exc}"}
+                push_stats = {"disabled": True, "error": f"{type(exc).__name__}: {exc}"}
 
         # -------- 9) 실행 기록 + source_health 저장 --------
         finished_iso = _iso(datetime.now(timezone.utc))
@@ -630,8 +620,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--max-articles", type=int, default=80, help="한 실행에서 요약·적재할 최대 클러스터 수 (기본 80)")
     parser.add_argument("--weekly", action="store_true", help="주간 콜드 티어링 강제 실행 (--cold-tier 와 동일)")
     parser.add_argument("--cold-tier", action="store_true", help="90일 콜드 티어링 강제 실행")
-    parser.add_argument("--no-push", action="store_true", help="Web Push 발송 생략")
-    parser.add_argument("--push-now", action="store_true", help="아침 시간이 아니어도 데일리 푸시 발송")
+    parser.add_argument("--no-push", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--push-now", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--include-disabled", action="store_true", help="sources.yaml 에서 enabled:false 인 소스도 수집")
     parser.add_argument("--min-published-date", dest="min_published_date", default=None,
                         help="이 KST 날짜(YYYY-MM-DD) 이전 published_at 기사는 제외 (기본: 환경변수 MIN_PUBLISHED_DATE 또는 2026-12-21)")

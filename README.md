@@ -8,7 +8,7 @@ GitHub Actions 가 하루 4회(KST 07·12·18·23시) **49개 활성 수집 소�
 
 ```
 GitHub (코드 전용) ──► Cloudflare Pages (SPA/PWA + Functions API)
-GitHub Actions (크롤링 · 4단 에이전트 · 임베딩 · Web Push) ──► Cloudflare D1 + Vectorize + KV + R2
+GitHub Actions (크롤링 · 4단 에이전트 · 임베딩) ──► Cloudflare D1 + Vectorize + KV + R2
 ```
 
 ---
@@ -23,7 +23,7 @@ GitHub Actions (크롤링 · 4단 에이전트 · 임베딩 · Web Push) ──�
 | 👤 **회원가입 · 로그인** | 이메일/비밀번호 계정(`users` 테이블, `role` = `user`/`admin`), PBKDF2-SHA256 해시, HMAC-SHA256 서명 세션 쿠키(`aivn_session`, HttpOnly·Secure·SameSite=Lax·7일) |
 | 🔖 **북마크 & 내 메모** | 비로그인 시 localStorage 저장 + JSON 내보내기/가져오기. **로그인 시 D1 클라우드 북마크(`user_bookmarks`)로 자동 병합·동기화** — 로그인 상태의 저장·삭제는 즉시 서버 반영, 로그아웃 시 로컬 상태 초기화. **북마크 화면에도 필터 2줄**: 8종 카테고리 밑줄 탭(건수 표시) + 커스텀 달력 팝오버(기본 **전체 보기**, 날짜 선택 시 해당 날짜 북마크만) + 정렬(최신순·인기순)으로 즉시 필터링되고 삭제·추가 시에도 현재 필터·건수가 바로 갱신된다 |
 | 🛡 **관리자 상태 모니터링** | `role = 'admin'` 계정으로 로그인했을 때만 상단 메뉴에 **`상태`** 탭이 나타나 `#/status`(또는 `#/admin`)에서 소스별 Circuit 상태·마지막 배치·기사 수를 표시(`/api/admin/status`). 비로그인·일반 사용자는 메뉴가 보이지 않고 경로 접근 시 `#/feed`로 이동 |
-| 🔔 **Web Push · 텔레그램** | VAPID Web Push(아침 Top 5 + 속보), 90점+ 속보·크롤러 장애 텔레그램 경보 |
+| 🔔 **텔레그램 알림** | 90점+ 속보·크롤러 장애 텔레그램 경보 (Web Push는 2026-12-21 제거) |
 | 🧩 **과장(Hype) 필터** | 실용 지수(1~10) vs 과장 지수(1~10), 무료/무료 티어/유료 배지, 난이도 배지 |
 | 🛠 **원클릭 스니펫** | 본문에서 검증된 CLI 명령·패키지·GitHub 저장소·MCP 설정 JSON 복사 |
 
@@ -37,7 +37,7 @@ GitHub Actions (크롤링 · 4단 에이전트 · 임베딩 · Web Push) ──�
 
 | # | 하드닝 포인트 | 구현 |
 | --- | --- | --- |
-| ① | **Functions CPU 10ms 방어** | Web Push 암호화·발송은 `scripts/pipeline/push_notify.py`(Actions, pywebpush). RRF 는 top15+top15 경량 병합(`functions/api/_lib/rrf.js`). 비밀번호 해시는 Web Crypto PBKDF2-SHA256 **10,000회** + 16바이트 랜덤 솔트(`_lib/auth.js`) |
+| ① | **Functions CPU 10ms 방어** | RRF 는 top15+top15 경량 병합(`functions/api/_lib/rrf.js`). 비밀번호 해시는 Web Crypto PBKDF2-SHA256 **10,000회** + 16바이트 랜덤 솔트(`_lib/auth.js`) |
 | ② | **KV 일 4회 배치 핫캐시 전용** | KV 쓰기는 `publisher.write_hot_cache()` 4키 × 4회 = 16회/일. Rate Limit 은 WAF 무료 규칙 + `caches.default` IP 버킷(`_lib/rate_limit.js`) |
 | ③ | **Workers AI Neurons 보존** | 임베딩은 `EMBEDDING_SPACE` 하나로 배치·질의를 같은 공간에 묶는다. 현재 기본값 **`bge-m3-1024`** — 배치·질의 모두 `@cf/baai/bge-m3`(1024차원, 질의 `env.AI.run`, 배치 REST). 과거 `gemini-768`(Gemini `text-embedding-004`, 768차원)은 해당 모델 서비스 종료(404)로 더 이상 사용하지 않는다 |
 | ④ | **D1 Write Lock / 팽창 방지** | 조회수 DB 쓰기 없음. FTS5 `AFTER INSERT/UPDATE/DELETE` 3종 트리거(`db/schema.sql`). 90일 콜드 티어링 R2 아카이브(`pipeline/cold_tier.py`). 사용자 쓰기는 회원가입·북마크 토글·투표로 한정 |
@@ -73,7 +73,7 @@ ai-vibe-news/
 │   │   ├── embeddings.py                   # ③ 배치 임베딩 (bge-m3-1024)
 │   │   ├── publisher.py                    # D1/KV/Vectorize REST 클라이언트 + dry-run SQLite
 │   │   ├── cold_tier.py                    # ④ 90일 → R2 아카이브 후 D1/Vectorize 정리
-│   │   ├── push_notify.py                  # ① pywebpush 발송 (Actions 전담)
+│   │   └── push_notify.py                  # (미사용 · legacy) 과거 pywebpush 발송 모듈
 │   │   └── notifier.py                     # 텔레그램 속보/장애 경보
 │   ├── fixtures/dry_run_items.json         # dry-run 스모크 입력(중복·인젝션·환각 스니펫 포함)
 │   └── state/.gitkeep                      # etags.json 로컬 캐시 위치(gitignore)
@@ -84,12 +84,12 @@ ai-vibe-news/
 │   ├── admin/status.js                     # 관리자 전용 소스·배치·시스템 상세 상태
 │   ├── bookmarks.js                        # 로그인 사용자 클라우드 북마크 (GET/POST/DELETE)
 │   ├── translate.js                        # 자체 원문 번역 (KV 7일 캐시 · 본문 추출 · Groq/Gemini/Workers AI · 폴백)
-│   ├── news.js  dates.js  search.js  vote.js  push.js
+│   ├── news.js  dates.js  search.js  vote.js  translate.js
 │   └── health.js                           # 공개 최소 상태 { status, turnstile_site_key }
 ├── public/
 │   ├── index.html  _headers  manifest.json  sw.js   # Network-First PWA Service Worker
 │   ├── css/style.css                       # 에디토리얼 라이트/다크 테마 · 로그인/원문 번역 모달 · 북마크 필터 · 반응형
-│   ├── js/{app,api,bookmarks,push}.js      # 라우팅·달력 팝오버·인증 모달·원문 번역 모달·북마크 필터·동기화
+│   ├── js/{app,api,bookmarks}.js           # 라우팅·달력 팝오버·인증 모달·원문 번역 모달·북마크 필터·동기화
 │   └── icons/icon.svg  icon-maskable.svg
 ├── wrangler.toml.example
 ├── .env.example
@@ -178,7 +178,6 @@ npx wrangler pages secret put GEMINI_API_KEY --project-name ai-vibe-news
 npx wrangler pages secret put GROQ_API_KEY --project-name ai-vibe-news
 npx wrangler pages secret put TURNSTILE_SECRET --project-name ai-vibe-news
 npx wrangler pages secret put VOTE_SALT --project-name ai-vibe-news
-npx wrangler pages secret put VAPID_PUBLIC_KEY --project-name ai-vibe-news
 # TURNSTILE_SITE_KEY 는 wrangler.toml [vars] 에 공개값으로 설정
 ```
 
@@ -199,12 +198,10 @@ npx wrangler pages secret put VAPID_PUBLIC_KEY --project-name ai-vibe-news
 | Secret | `GEMINI_API_KEY` | Google AI Studio 무료 키 (요약) |
 | Secret | `GROQ_API_KEY` | (권장) 요약 1차 폴백 |
 | Secret | `TURNSTILE_SECRET`, `VOTE_SALT` | 봇 검증 시크릿 · 투표 IP 해시 솔트 |
-| Secret | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | (선택) 속보·장애 경보 |
-| Secret | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Web Push (`npx web-push generate-vapid-keys` 로 생성) |
+| Secret | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | (선택) 속보·장애 경보 (Web Push는 제거됨) |
 | Secret | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | 콜드 티어링 R2 업로드 |
 | Variable | `VECTORIZE_INDEX` | 기본 `ai-vibe-news-vec` |
 | Variable | `EMBEDDING_SPACE` / `VECTOR_DIM` | 현재 `bge-m3-1024` / `1024` |
-| Variable | `VAPID_SUBJECT` | `mailto:devsunset@gmail.com` |
 
 > `AUTH_SESSION_SECRET` 은 Pages Functions 전용 Secret 이다(빌드 단계가 아닌 런타임에서만 사용).
 > `GITHUB_TOKEN` 은 Actions 가 자동 제공하며 `permissions: models: read` 로 GitHub Models
@@ -233,7 +230,6 @@ npx wrangler pages secret put VAPID_PUBLIC_KEY --project-name ai-vibe-news
 | GET | `/api/search?q=&category=&from=&to=&limit=` | FTS5 + Vectorize 하이브리드 RRF 검색 |
 | GET | `/api/translate?id=<article_id>` | 자체 원문 번역 — D1 기사 조회 → KV `translate:<id>`(7일) 캐시 → 원문 HTML 본문 추출(최대 6,000자, Google News 링크는 실제 URL 해석) → Groq/Gemini/Workers AI 번역 → `{ ok, fallback, title_ko, title_orig, source_name, url, resolved_url, translated_paragraphs, fallback_reason?, summary?, papago_url }` |
 | POST | `/api/vote` | `{article_id, turnstile_token}` — Turnstile 필수, IP 해시 원장 중복 방지 |
-| GET/POST/DELETE | `/api/push` | VAPID 공개키 조회 / 구독 저장 / 구독 해제 (발송은 Actions) |
 | GET | `/api/health` | **공개 최소 상태** `{ status: "ok", turnstile_site_key }` — 소스 오류·배치 상세 비노출 |
 | POST | `/api/auth/register` | `{ email, password }` 회원가입(`role='user'`, 비밀번호 6자 이상, 중복 409) + 즉시 세션 쿠키 |
 | POST | `/api/auth/login` | `{ email, password }` 검증 후 세션 쿠키 발급 + `{ user: { id, email, role } }` |
@@ -245,7 +241,7 @@ npx wrangler pages secret put VAPID_PUBLIC_KEY --project-name ai-vibe-news
 | GET | `/api/admin/status` | **관리자 전용**(미인증 401, 일반 사용자 403) — 소스별 Circuit 상태·마지막 배치·KV 메타·기사 수 요약 |
 
 **세션 쿠키**: `aivn_session=<payload>.<HMAC-SHA256>; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=604800` (7일).
-**레이트 리밋**(`_middleware.js`, Cache API IP 버킷): `/api/vote` 10/60초, `/api/auth/login` 20/60초, `/api/auth/register` 10/300초, `/api/bookmarks` 120/60초, `/api/search` 60/60초, `/api/translate` 30/60초, `/api/push` 20/300초.
+**레이트 리밋**(`_middleware.js`, Cache API IP 버킷): `/api/vote` 10/60초, `/api/auth/login` 20/60초, `/api/auth/register` 10/300초, `/api/bookmarks` 120/60초, `/api/search` 60/60초, `/api/translate` 30/60초.
 
 ## 6. 보안 설계 요약
 

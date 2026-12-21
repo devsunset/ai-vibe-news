@@ -231,14 +231,13 @@ async function resolveGoogleNewsUrl(url) {
   pageUrl.searchParams.set("gl", "US");
   pageUrl.searchParams.set("ceid", "US:en");
 
-  // Google 이 가끔 429/503/지연을 돌려줘서 한 번 더 시도한다.
-  let page = null;
-  let pageError = "empty";
-  for (let attempt = 0; attempt < 2; attempt++) {
-    page = await fetchHtml(pageUrl.href, 1, 8000);
-    if (page.ok && page.html) break;
-    pageError = page.error || "empty";
-    if (attempt === 0) await sleep(450);
+  // Google 이 가끔 429/503 을 돌려줘서 그 경우에만 한 번 더 시도한다(타임아웃은 재시도해도 오래 걸리므로 바로 포기).
+  let page = await fetchHtml(pageUrl.href, 1, 7500);
+  let pageError = page.ok && page.html ? "" : page.error || "empty";
+  if (pageError === "http_429" || pageError === "http_503") {
+    await sleep(450);
+    page = await fetchHtml(pageUrl.href, 1, 7500);
+    pageError = page.ok && page.html ? "" : page.error || "empty";
   }
   if (!page || !page.ok || !page.html) return { url: "", error: "page_" + pageError };
   const sg = /data-n-a-sg="([^"]+)"/.exec(page.html);
@@ -470,6 +469,25 @@ async function translateToKorean(env, input) {
   return callWorkersAi(env, input);
 }
 
+// 6,000자 상한에서 단어 중간이 잘리지 않도록 마지막 문장/문단 경계에서 자른다.
+function clampSourceInput(input) {
+  const text = String(input || "");
+  if (text.length <= MAX_SOURCE_CHARS) return text;
+  const cut = text.slice(0, MAX_SOURCE_CHARS);
+  const marks = ["\n\n", ". ", "! ", "? ", "。", "다. "];
+  let boundary = -1;
+  for (let i = 0; i < marks.length; i++) {
+    const pos = cut.lastIndexOf(marks[i]);
+    if (pos > boundary) boundary = pos;
+  }
+  if (boundary > Math.floor(MAX_SOURCE_CHARS * 0.6)) {
+    const ch = cut.charAt(boundary);
+    const end = ch === "." || ch === "!" || ch === "?" || ch === "。" ? boundary + 1 : boundary;
+    return cut.slice(0, end).trim();
+  }
+  return cut.trim();
+}
+
 // ---------------------------------------------------------------------------
 // 핸들러
 // ---------------------------------------------------------------------------
@@ -588,8 +606,7 @@ export async function onRequestGet(context) {
   // ---- 5) 번역 ----
   if (!fallbackReason) {
     const titleOrig = String(row.title_orig || "").trim();
-    let input = titleOrig ? titleOrig + "\n\n" + bodyText : bodyText;
-    if (input.length > MAX_SOURCE_CHARS) input = input.slice(0, MAX_SOURCE_CHARS);
+    const input = clampSourceInput(titleOrig ? titleOrig + "\n\n" + bodyText : bodyText);
 
     let translated = null;
     try {

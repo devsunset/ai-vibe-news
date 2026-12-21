@@ -2,8 +2,7 @@
  *  - 앱 셸 오프라인 캐시 — 정적 자산(/css/, /js/, /icons/, /manifest.json, /, /index.html)과
  *    내비게이션 모두 **Network-First**: 네트워크 성공 시 캐시 갱신, 오프라인 실패 시에만 캐시 폴백
  *  - API(/api/*) 는 network-only (D1/KV 가 원본, 민감한 캐시 금지)
- *  - Web Push 수신(push) / 알림 클릭(notificationclick) / 구독 갱신(pushsubscriptionchange)
- *    ※ 실제 푸시 암호화·발송은 GitHub Actions 의 Python pywebpush 가 담당한다.
+ *  - Web Push 기능은 제거됨 (2026-12-21)
  */
 const VERSION = "v1.0.0";
 const CACHE_NAME = "ai-vibe-news-" + VERSION;
@@ -16,7 +15,6 @@ const APP_SHELL = [
   "/js/app.js" + ASSET_QUERY,
   "/js/api.js" + ASSET_QUERY,
   "/js/bookmarks.js" + ASSET_QUERY,
-  "/js/push.js" + ASSET_QUERY,
   "/manifest.json",
   "/icons/icon.svg",
   "/icons/icon-maskable.svg",
@@ -46,18 +44,6 @@ self.addEventListener("activate", (event) => {
       .then(() => self.clients.claim())
   );
 });
-
-function safeNotificationUrl(rawUrl) {
-  const value = typeof rawUrl === "string" ? rawUrl : "/";
-  if (value.charAt(0) === "/" && value.charAt(1) !== "/") return value;
-  try {
-    const parsed = new URL(value);
-    if (parsed.protocol === "https:") return parsed.href;
-  } catch (err) {
-    // fall through
-  }
-  return "/";
-}
 
 function isStaticAsset(pathname) {
   return (
@@ -150,94 +136,4 @@ self.addEventListener("fetch", (event) => {
   }
 
   // 그 밖의 동일 출처 GET 요청은 그대로 네트워크로 보낸다.
-});
-
-self.addEventListener("push", (event) => {
-  let payload = {
-    title: "AI·바이브 코딩 데일리 뉴스",
-    body: "새 AI 뉴스가 업데이트되었습니다.",
-    url: "/",
-    tag: "daily-top5",
-    data: {},
-  };
-  if (event.data) {
-    try {
-      const parsed = event.data.json();
-      if (parsed && typeof parsed === "object") {
-        payload = Object.assign(payload, parsed);
-      }
-    } catch (err) {
-      try {
-        payload.body = event.data.text();
-      } catch (e) {
-        // ignore
-      }
-    }
-  }
-  const options = {
-    body: payload.body || "",
-    icon: "/icons/icon.svg",
-    badge: "/icons/icon.svg",
-    tag: payload.tag || "ai-vibe-news",
-    renotify: true,
-    vibrate: [80, 40, 80],
-    data: Object.assign({ url: safeNotificationUrl(payload.url) }, payload.data || {}),
-  };
-  event.waitUntil(self.registration.showNotification(payload.title || "AI·바이브 코딩 데일리 뉴스", options));
-});
-
-self.addEventListener("notificationclick", (event) => {
-  event.notification.close();
-  const targetUrl = safeNotificationUrl(event.notification.data && event.notification.data.url);
-  event.waitUntil(
-    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientList) => {
-      for (let i = 0; i < clientList.length; i++) {
-        const client = clientList[i];
-        if ("focus" in client) {
-          if ("navigate" in client) {
-            client.navigate(targetUrl).catch(() => undefined);
-          }
-          return client.focus();
-        }
-      }
-      if (self.clients.openWindow) {
-        return self.clients.openWindow(targetUrl);
-      }
-      return undefined;
-    })
-  );
-});
-
-function urlBase64ToUint8Array(base64String) {
-  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
-  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
-  const rawData = atob(base64);
-  const outputArray = new Uint8Array(rawData.length);
-  for (let i = 0; i < rawData.length; i++) {
-    outputArray[i] = rawData.charCodeAt(i);
-  }
-  return outputArray;
-}
-
-self.addEventListener("pushsubscriptionchange", (event) => {
-  event.waitUntil(
-    (async () => {
-      try {
-        const resp = await fetch("/api/push");
-        const cfg = await resp.json();
-        if (!cfg || !cfg.enabled || !cfg.publicKey) return;
-        const subscription = await self.registration.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: urlBase64ToUint8Array(cfg.publicKey),
-        });
-        await fetch("/api/push", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ subscription }),
-        });
-      } catch (err) {
-        // 다음 방문 시 재구독을 시도한다.
-      }
-    })()
-  );
 });

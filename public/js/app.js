@@ -33,7 +33,6 @@ import {
   syncBookmarksWithServer,
   clearLocalBookmarks,
 } from "./bookmarks.js?v=1.0.0";
-import { initPushButton } from "./push.js?v=1.0.0";
 
 const THEME_KEY = "aivn_theme";
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
@@ -2075,8 +2074,6 @@ async function init() {
   // 북마크·관리자 메뉴를 첫 화면부터 올바르게 그리도록 로그인 상태를 먼저 확인한다.
   await initAuth();
   initEvents();
-
-  initPushButton({ button: $("push-toggle"), onToast: showToast });
 
   renderDateTrigger();
   renderCategoryTabs();

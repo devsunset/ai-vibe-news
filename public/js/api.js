@@ -245,26 +245,6 @@ export async function getAdminStatus() {
   return requestJson("/api/admin/status", { credentials: "same-origin", cache: "no-store" });
 }
 
-export async function getPushConfig() {
-  return requestJson("/api/push");
-}
-
-export async function subscribePush(subscription) {
-  return requestJson("/api/push", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({ subscription }),
-  });
-}
-
-export async function unsubscribePush(endpoint) {
-  return requestJson("/api/push", {
-    method: "DELETE",
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({ endpoint }),
-  });
-}
-
 export async function voteArticle(articleId, turnstileToken) {
   const data = await requestJson("/api/vote", {
     method: "POST",
