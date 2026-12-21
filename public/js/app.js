@@ -724,64 +724,6 @@ async function loadDates() {
 // ---------------------------------------------------------------------------
 // 기사 카드
 // ---------------------------------------------------------------------------
-function buildSnippets(snippets) {
-  if (!snippets || typeof snippets !== "object") return null;
-  const cmds = Array.isArray(snippets.cli_commands) ? snippets.cli_commands : [];
-  const pkgs = Array.isArray(snippets.packages) ? snippets.packages : [];
-  const urls = Array.isArray(snippets.urls) ? snippets.urls : [];
-  const repos = Array.isArray(snippets.repos) ? snippets.repos : [];
-  const configs = Array.isArray(snippets.config_snippets) ? snippets.config_snippets : [];
-  if (!cmds.length && !pkgs.length && !urls.length && !repos.length && !configs.length) return null;
-
-  const box = el("div", { class: "snippets" });
-  for (let i = 0; i < Math.min(cmds.length, 5); i++) {
-    const cmd = cmds[i];
-    const copyBtn = el("button", {
-      class: "article-action",
-      type: "button",
-      text: "복사",
-      onClick: async () => {
-        try {
-          await navigator.clipboard.writeText(cmd);
-          showToast("명령어를 복사했습니다.");
-        } catch (err) {
-          showToast("클립보드에 복사하지 못했습니다.", true);
-        }
-      },
-    });
-    box.appendChild(el("div", { class: "snippet-row" }, [el("code", { class: "snippet-code", text: cmd }), copyBtn]));
-  }
-  if (pkgs.length) {
-    const row = el("div", { class: "snippet-row" }, [el("span", { class: "muted small-text", text: "패키지" })]);
-    for (let i = 0; i < Math.min(pkgs.length, 6); i++) row.appendChild(el("code", { class: "snippet-code", text: pkgs[i] }));
-    box.appendChild(row);
-  }
-  for (let i = 0; i < Math.min(repos.length, 4); i++) {
-    const href = safeHttpsUrl("https://github.com/" + repos[i]);
-    if (!href) continue;
-    box.appendChild(
-      el("div", { class: "snippet-row" }, [
-        el("span", { class: "muted small-text", text: "저장소" }),
-        el("a", { href, target: "_blank", rel: "noopener noreferrer", text: repos[i] }),
-      ])
-    );
-  }
-  for (let i = 0; i < Math.min(urls.length, 4); i++) {
-    const href = safeHttpsUrl(urls[i]);
-    if (!href) continue;
-    box.appendChild(
-      el("div", { class: "snippet-row" }, [
-        el("span", { class: "muted small-text", text: "링크" }),
-        el("a", { href, target: "_blank", rel: "noopener noreferrer", text: href.length > 60 ? href.slice(0, 57) + "…" : href }),
-      ])
-    );
-  }
-  for (let i = 0; i < Math.min(configs.length, 1); i++) {
-    box.appendChild(el("pre", { class: "snippet-pre", text: configs[i] }));
-  }
-  return box;
-}
-
 function buildRelated(related) {
   if (!Array.isArray(related) || !related.length) return null;
   const details = el("details", { class: "related" });
@@ -968,13 +910,9 @@ function createCard(card, options) {
     tagsBox = el("div", { class: "tags" }, tagButtons);
   }
 
-  // 참고 정보 — 있는 기사만: 명령어·링크 스니펫 · 관련 출처 (태그 아래 · 액션 바 위)
-  const extraParts = [];
-  const snippets = buildSnippets(card.snippets);
-  if (snippets) extraParts.push(snippets);
+  // 참고 정보 — 있는 기사만: 관련 출처 (태그 아래 · 액션 바 위)
   const related = buildRelated(card.related);
-  if (related) extraParts.push(related);
-  const extraBox = extraParts.length ? el("div", { class: "article-detail" }, extraParts) : null;
+  const extraBox = related ? el("div", { class: "article-detail" }, [related]) : null;
 
   // 카드 하단 액션 바 — 북마크 · 유용해요 · 링크 복사 (모두 같은 30px 소프트 버튼)
   const actionButtons = [];

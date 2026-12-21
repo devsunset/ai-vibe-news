@@ -441,16 +441,6 @@ html[data-theme="dark"] .card-btn.is-active {
 .detail-para { margin: 0 0 8px; font-size: 0.88rem; line-height: 1.62; color: var(--ink-soft); }
 .detail-para:last-child { margin-bottom: 0; }
 .detail-para strong { color: var(--ink); font-weight: 700; margin-right: 6px; }
-.snippets { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
-.snippet-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 0.82rem; }
-.snippet-code {
-  background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm);
-  padding: 2px 6px; font-family: var(--mono); font-size: 0.77rem; word-break: break-all;
-}
-.snippet-pre {
-  margin: 0; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm);
-  padding: 8px 10px; font-family: var(--mono); font-size: 0.75rem; overflow-x: auto;
-}
 .related { font-size: 0.82rem; color: var(--muted); margin-top: 10px; }
 .related summary { cursor: pointer; }
 .related ul { margin: 6px 0 0; padding-left: 18px; }
