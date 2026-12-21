@@ -35,7 +35,7 @@
         │
         ▼
 [Cloudflare Pages (public/) + Pages Functions (functions/api/)]
-  ├─ SPA/PWA: 반응형 다크/라이트, Top5, 기술 레이더 canvas, RAG 챗, 오디오 브리핑(TTS), 북마크/메모
+  ├─ SPA/PWA: 반응형 다크/라이트, 기사 중심 뉴스 피드(주요 뉴스 5선 + 전체 뉴스 리스트), 기술 레이더 canvas, RAG 챗, 북마크/메모
   ├─ Functions: news · search · chat(SSE) · vote(Turnstile) · radar · push · health
   ├─ D1 (5GB): articles + articles_fts(FTS5, 3종 트리거) + source_health + tech_radar + push/subs
   ├─ KV (읽기 10만/일, 쓰기 1,000/일): today_top5 · home_page1 · tech_radar · latest_meta 만 사용
@@ -208,14 +208,13 @@
 
 | 파일 | 역할 |
 | --- | --- |
-| `index.html` | 시맨틱 SPA 셸(피드·레이더·북마크·검색·상태 뷰, 오디오 바, 챗 패널, 토스트). 인라인 스크립트/스타일 없음 |
+| `index.html` | 시맨틱 SPA 셸(뉴스 피드·레이더·북마크·검색·상태 뷰, 챗 패널, 토스트). 인라인 스크립트/스타일 없음 |
 | `_headers` | CSP(`default-src 'self'`, `script-src 'self' https://challenges.cloudflare.com`, `frame-ancestors 'none'` 등), HSTS, X-Frame-Options DENY, Permissions-Policy |
 | `manifest.json` | PWA 매니페스트(standalone, SVG 아이콘 any/maskable) |
 | `sw.js` | 앱 셸 오프라인 캐시(정적 cache-first, 내비게이션 network-first, API network-only), `push` / `notificationclick` / `pushsubscriptionchange` |
 | `js/api.js` | fetch 래퍼(45초 메모리 캐시), `safeHttpsUrl()`, SSE `streamChat()` 파서, 라벨 상수 |
-| `js/app.js` | 해시 라우터, 카드/레이더 canvas/상태/북마크 렌더링, Turnstile 투표, 내 스택 가중치, 테마, "/" 단축키 |
+| `js/app.js` | 해시 라우터, 기사 카드/레이더 canvas/상태/북마크 렌더링, Turnstile 투표, 테마, "/" 단축키 |
 | `js/bookmarks.js` | localStorage 북마크 + 메모 + JSON 내보내기/가져오기(https URL·id 검증) |
-| `js/audio.js` | Web Speech API(ko-KR) 오디오 브리핑 플레이어(재생/일시정지/정지) |
 | `js/chat.js` | RAG 챗 UI — sources/토큰 스트림 점진 렌더링, 출처 링크 https 검증 |
 | `js/push.js` | PushManager 구독/해제, VAPID 공개키 변환, `/api/push` 등록 |
 

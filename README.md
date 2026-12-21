@@ -17,15 +17,14 @@ GitHub Actions (크롤링 · 4단 에이전트 · 임베딩 · Web Push) ──�
 
 | 기능 | 설명 |
 | --- | --- |
-| 📰 **오늘 브리핑** | Top 5 하이라이트 + 카테고리 5종(도구·모델·MCP·인프라·실전) + 중요도/최신/인기 정렬 + 커서 무한 스크롤 |
+| 📰 **오늘의 뉴스** | 크롤링 기사 중심 메인 화면 — 주요 뉴스 5선 + 전체 뉴스 단일 컬럼 기사 리스트 + 카테고리 5종(도구·모델·MCP·인프라·실전) + 중요도/최신/인기 정렬 + 커서 무한 스크롤 |
 | 🔎 **하이브리드 검색** | D1 FTS5(BM25) top15 + Vectorize 시맨틱 top15 → RRF 병합 |
-| 💬 **RAG 브리핑 챗** | 기사 Top 5 를 근거로 Gemini 2.5 Flash 답변을 SSE 스트리밍으로 인용 |
+| 💬 **RAG 뉴스 챗** | 기사 Top 5 를 근거로 Gemini 2.5 Flash 답변을 SSE 스트리밍으로 인용 |
 | 🧭 **주간 기술 레이더** | 도입 추천/테스트 추천/관망 4분면 + 전주 대비 delta(상승/하락/신규) + 주간 다이제스트 |
-| 🎧 **3분 오디오 브리핑** | Top 5 를 브라우저 내장 TTS(ko-KR)로 연속 재생 |
 | 🔔 **Web Push · 텔레그램** | VAPID Web Push(아침 Top 5 + 속보), 90점+ 속보·크롤러 장애 텔레그램 경보 |
 | 🧩 **과장(Hype) 필터** | 실용 지수(1~10) vs 과장 지수(1~10), 무료/무료 티어/유료 배지, 난이도 배지 |
 | 🛠 **원클릭 스니펫** | 본문에서 검증된 CLI 명령·패키지·GitHub 저장소·MCP 설정 JSON 복사 |
-| 🔖 **북마크 & 내 메모** | 로그인 없이 localStorage + JSON 내보내기/가져오기, "내 스택 기준" 가중치 |
+| 🔖 **북마크 & 내 메모** | 로그인 없이 localStorage + JSON 내보내기/가져오기 |
 
 ## 2. v3.1 프로덕션 하드닝 7가지 (코드 반영 위치)
 
@@ -196,7 +195,7 @@ npx wrangler pages secret put VAPID_PUBLIC_KEY --project-name ai-vibe-news
 1. `main` 브랜치에 push → Cloudflare Pages 가 `public/` + `functions/` 배포.
 2. GitHub Actions 에서 `crawl-and-build` 를 `Run workflow` (또는 07시 첫 cron 대기).
 3. 확인:
-   - `https://ai-vibe-news.pages.dev/` — 오늘 브리핑 / Top 5
+   - `https://ai-vibe-news.pages.dev/` — 오늘의 뉴스 / 주요 뉴스 5선
    - `https://ai-vibe-news.pages.dev/api/health` — 소스별 회로 상태
    - `https://ai-vibe-news.pages.dev/api/news?limit=5`
    - `https://ai-vibe-news.pages.dev/api/search?q=무료+우분투`
