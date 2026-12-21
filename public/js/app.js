@@ -6,14 +6,19 @@ import {
   fetchDates,
   searchNews,
   getHealth,
+  getAdminStatus,
   voteArticle,
+  fetchMe,
+  registerAccount,
+  loginAccount,
+  logoutAccount,
   safeHttpsUrl,
   formatRelativeTime,
   formatDateTime,
   CATEGORY_LABELS,
   normalizeCategoryKey,
   PRICING_LABELS,
-} from "./api.js?v=1.0.0";
+} from "./api.js?v=1.0.1";
 import {
   getBookmarks,
   isBookmarked,
@@ -23,8 +28,11 @@ import {
   exportBookmarksJson,
   importBookmarksJson,
   onBookmarksChanged,
-} from "./bookmarks.js?v=1.0.0";
-import { initPushButton } from "./push.js?v=1.0.0";
+  setBookmarkRemote,
+  syncBookmarksWithServer,
+  clearLocalBookmarks,
+} from "./bookmarks.js?v=1.0.1";
+import { initPushButton } from "./push.js?v=1.0.1";
 
 const THEME_KEY = "aivn_theme";
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
@@ -72,6 +80,15 @@ const state = {
   },
   turnstileSiteKey: null,
   turnstileScriptPromise: null,
+  auth: {
+    user: null,
+    loaded: false,
+  },
+  authModal: {
+    open: false,
+    mode: "login",
+    submitting: false,
+  },
 };
 
 let toastTimer = null;
@@ -558,6 +575,13 @@ function buildRelated(related) {
   return details;
 }
 
+function isForeignArticle(card) {
+  const lang = (card && (card.source_lang || (card.source && card.source.lang))) || "";
+  if (lang) return String(lang).toLowerCase() !== "ko";
+  const original = (card && (card.title_orig || card.title_ko)) || "";
+  return Boolean(original) && !/[가-힣]/.test(original);
+}
+
 function createCard(card, options) {
   options = options || {};
   const summary = card.summary || {};
@@ -595,22 +619,49 @@ function createCard(card, options) {
   // 2~3줄 핵심 요약
   const summaryList = lines.length ? el("ul", { class: "article-summary" }, lines.map((line) => el("li", { text: line }))) : null;
 
-  // 원문 링크 · 북마크 (항상 노출)
+  // 원문 링크 · 원문 번역(외국어 원문일 때만) · 북마크 (항상 노출)
   const originLink = href
     ? el("a", { class: "card-btn article-origin", href, target: "_blank", rel: "noopener noreferrer", text: "원문 보기 ↗" })
     : null;
+  const translateHref =
+    href && isForeignArticle(card)
+      ? "https://translate.google.com/translate?sl=auto&tl=ko&u=" + encodeURIComponent(href)
+      : null;
+  const translateLink = translateHref
+    ? el("a", {
+        class: "card-btn article-translate",
+        href: translateHref,
+        target: "_blank",
+        rel: "noopener noreferrer",
+        text: "원문 번역 ↗",
+        title: "구글 번역으로 한국어 번역 보기",
+      })
+    : null;
 
+  const initiallySaved = isBookmarked(card.id);
   const bookmarkBtn = el("button", {
-    class: "card-btn article-bookmark" + (isBookmarked(card.id) ? " is-active" : ""),
+    class: "card-btn article-bookmark" + (initiallySaved ? " is-active" : ""),
     type: "button",
-    text: isBookmarked(card.id) ? "저장됨" : "북마크",
-    "aria-pressed": isBookmarked(card.id) ? "true" : "false",
-    onClick: () => {
-      const added = toggleBookmark(card);
-      bookmarkBtn.textContent = added ? "저장됨" : "북마크";
-      bookmarkBtn.classList.toggle("is-active", added);
-      bookmarkBtn.setAttribute("aria-pressed", added ? "true" : "false");
-      showToast(added ? "북마크에 저장했습니다." : "북마크에서 제거했습니다.");
+    text: initiallySaved ? "저장됨" : "북마크",
+    "aria-pressed": initiallySaved ? "true" : "false",
+    onClick: async () => {
+      if (bookmarkBtn.dataset.busy === "1") return;
+      bookmarkBtn.dataset.busy = "1";
+      bookmarkBtn.disabled = true;
+      try {
+        const added = await toggleBookmark(card);
+        bookmarkBtn.textContent = added ? "저장됨" : "북마크";
+        bookmarkBtn.classList.toggle("is-active", added);
+        bookmarkBtn.setAttribute("aria-pressed", added ? "true" : "false");
+        showToast(added ? "북마크에 저장했습니다." : "북마크에서 제거했습니다.");
+      } catch (err) {
+        if (!handleApiAuthError(err)) {
+          showToast("북마크를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.", true);
+        }
+      } finally {
+        bookmarkBtn.disabled = false;
+        delete bookmarkBtn.dataset.busy;
+      }
     },
   });
 
@@ -690,8 +741,8 @@ function createCard(card, options) {
     el("div", { class: "article-detail" }, detailParts),
   ]);
 
-  // 카드 하단 액션: 좌측 그룹(원문 보기 · 북마크) + 우측(더 보기) — 같은 32px 기준선으로 정렬
-  const actionsLeft = el("div", { class: "card-actions-left" }, [originLink, bookmarkBtn]);
+  // 카드 하단 액션: 좌측 그룹(원문 보기 · 원문 번역 · 북마크) + 우측(더 보기) — 같은 32px 기준선으로 정렬
+  const actionsLeft = el("div", { class: "card-actions-left" }, [originLink, translateLink, bookmarkBtn]);
   const foot = el("div", { class: "card-actions" }, [actionsLeft, moreBox]);
   const children = [meta, title, summaryList, foot];
   return el("article", { class: "article-item" }, children);
@@ -908,7 +959,294 @@ async function loadSearch(q) {
 }
 
 // ---------------------------------------------------------------------------
-// 관리자 전용 — 소스 & 시스템 상태 (#/admin)
+// 인증 UI — 로그인/회원가입 모달 · 헤더 계정 표시 · 관리자 전용 메뉴
+// ---------------------------------------------------------------------------
+function currentUser() {
+  return state.auth.user || null;
+}
+
+function isAdminUser() {
+  const user = currentUser();
+  return Boolean(user && user.role === "admin");
+}
+
+function shortAccountLabel(email) {
+  const full = String(email || "");
+  if (full.length <= 18) return full;
+  const at = full.indexOf("@");
+  const local = at > 0 ? full.slice(0, at) : full;
+  return local.length > 14 ? local.slice(0, 13) + "…" : local;
+}
+
+// 헤더 계정 영역과 상단 메뉴의 '상태' 탭 표시를 현재 로그인 상태에 맞춘다.
+// '상태' 탭은 로그인한 사용자가 role === 'admin' 일 때만 보인다.
+function renderAuthUi() {
+  const user = currentUser();
+  const admin = Boolean(user && user.role === "admin");
+  const emailEl = $("auth-email");
+  const loginBtn = $("auth-login-btn");
+  const logoutBtn = $("auth-logout-btn");
+  const navStatus = $("nav-status");
+
+  if (emailEl) {
+    if (user) {
+      emailEl.textContent = shortAccountLabel(user.email);
+      emailEl.title = user.email + (admin ? " (관리자)" : "");
+      emailEl.classList.remove("hidden");
+    } else {
+      emailEl.textContent = "";
+      emailEl.removeAttribute("title");
+      emailEl.classList.add("hidden");
+    }
+  }
+  if (loginBtn) loginBtn.classList.toggle("hidden", Boolean(user));
+  if (logoutBtn) logoutBtn.classList.toggle("hidden", !user);
+  if (navStatus) {
+    navStatus.hidden = !admin;
+    navStatus.classList.toggle("is-hidden", !admin);
+    if (!admin) navStatus.classList.remove("active");
+  }
+}
+
+const AUTH_MODE_COPY = {
+  login: {
+    title: "로그인",
+    submit: "로그인",
+    hint: "로그인하면 이 기기의 북마크가 계정에 자동으로 병합·동기화됩니다.",
+    autocomplete: "current-password",
+    placeholder: "비밀번호",
+  },
+  register: {
+    title: "회원가입",
+    submit: "회원가입",
+    hint: "가입 즉시 로그인되며, 이 기기에 저장된 북마크가 계정으로 병합됩니다.",
+    autocomplete: "new-password",
+    placeholder: "비밀번호 (6자 이상)",
+  },
+};
+
+function setAuthError(message) {
+  const errorEl = $("auth-error");
+  if (!errorEl) return;
+  if (message) {
+    errorEl.textContent = message;
+    errorEl.classList.remove("hidden");
+  } else {
+    errorEl.textContent = "";
+    errorEl.classList.add("hidden");
+  }
+}
+
+function setAuthModalMode(mode) {
+  state.authModal.mode = mode === "register" ? "register" : "login";
+  const copy = AUTH_MODE_COPY[state.authModal.mode];
+  const titleEl = $("auth-modal-title");
+  const submitBtn = $("auth-submit");
+  const hintEl = $("auth-hint");
+  const passwordInput = $("auth-password-input");
+  const tabLogin = $("auth-tab-login");
+  const tabRegister = $("auth-tab-register");
+  if (titleEl) titleEl.textContent = copy.title;
+  if (submitBtn) submitBtn.textContent = copy.submit;
+  if (hintEl) hintEl.textContent = copy.hint;
+  if (passwordInput) {
+    passwordInput.setAttribute("autocomplete", copy.autocomplete);
+    passwordInput.setAttribute("placeholder", copy.placeholder);
+  }
+  if (tabLogin) {
+    const active = state.authModal.mode === "login";
+    tabLogin.classList.toggle("active", active);
+    tabLogin.setAttribute("aria-selected", active ? "true" : "false");
+  }
+  if (tabRegister) {
+    const active = state.authModal.mode === "register";
+    tabRegister.classList.toggle("active", active);
+    tabRegister.setAttribute("aria-selected", active ? "true" : "false");
+  }
+  setAuthError("");
+}
+
+function openAuthModal(mode) {
+  const modal = $("auth-modal");
+  if (!modal) return;
+  state.authModal.open = true;
+  setAuthModalMode(mode || "login");
+  const passwordInput = $("auth-password-input");
+  if (passwordInput) passwordInput.value = "";
+  modal.hidden = false;
+  modal.classList.remove("hidden");
+  document.body.classList.add("modal-open");
+  const emailInput = $("auth-email-input");
+  if (emailInput) setTimeout(() => emailInput.focus(), 30);
+}
+
+function closeAuthModal() {
+  const modal = $("auth-modal");
+  if (!modal || !state.authModal.open) return;
+  state.authModal.open = false;
+  modal.classList.add("hidden");
+  modal.hidden = true;
+  document.body.classList.remove("modal-open");
+  setAuthError("");
+  const loginBtn = $("auth-login-btn");
+  if (loginBtn && !loginBtn.classList.contains("hidden")) loginBtn.focus();
+}
+
+// 세션이 만료(401)되거나 권한이 바뀌어(403) 서버가 거부하면 로컬 로그인 상태를 정리한다.
+function resetSessionState(message) {
+  state.auth.user = null;
+  setBookmarkRemote(false);
+  clearLocalBookmarks();
+  renderAuthUi();
+  if (message) showToast(message, true);
+  const route = parseRoute();
+  if (route.path === "status" || route.path === "admin") {
+    location.replace("#/feed");
+  } else if (state.view === "feed" && state.auth.loaded) {
+    renderFeed();
+  } else if (state.view === "bookmarks") {
+    renderBookmarks();
+  }
+}
+
+function handleApiAuthError(err) {
+  if (err && (err.status === 401 || err.status === 403)) {
+    resetSessionState("로그인이 만료되었습니다. 다시 로그인해 주세요.");
+    return true;
+  }
+  return false;
+}
+
+function onAuthStateChanged() {
+  renderAuthUi();
+  const route = parseRoute();
+  if ((route.path === "status" || route.path === "admin") && !isAdminUser()) {
+    location.replace("#/feed");
+    return;
+  }
+  onRouteChange();
+}
+
+async function onAuthenticated(user, message) {
+  state.auth.user = user || null;
+  state.authModal.submitting = false;
+  if (state.authModal.open) closeAuthModal();
+  renderAuthUi();
+  let synced = false;
+  try {
+    setBookmarkRemote(true);
+    await syncBookmarksWithServer({ mergeLocal: true });
+    synced = true;
+  } catch (err) {
+    setBookmarkRemote(false);
+    if (err && err.status === 401) state.auth.user = null;
+  }
+  renderAuthUi();
+  showToast(message + (synced ? " 북마크를 동기화했습니다." : ""));
+  onAuthStateChanged();
+}
+
+async function handleAuthSubmit(event) {
+  event.preventDefault();
+  if (state.authModal.submitting) return;
+  const emailInput = $("auth-email-input");
+  const passwordInput = $("auth-password-input");
+  const submitBtn = $("auth-submit");
+  const email = emailInput ? emailInput.value.trim() : "";
+  const password = passwordInput ? passwordInput.value : "";
+
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    setAuthError("올바른 이메일 주소를 입력해 주세요.");
+    if (emailInput) emailInput.focus();
+    return;
+  }
+  if (password.length < 6) {
+    setAuthError("비밀번호는 6자 이상이어야 합니다.");
+    if (passwordInput) passwordInput.focus();
+    return;
+  }
+
+  const mode = state.authModal.mode;
+  state.authModal.submitting = true;
+  setAuthError("");
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.textContent = mode === "register" ? "가입 중…" : "로그인 중…";
+  }
+  try {
+    const data = mode === "register" ? await registerAccount(email, password) : await loginAccount(email, password);
+    const user = data && data.user ? data.user : null;
+    if (!user) throw new Error("사용자 정보를 받지 못했습니다.");
+    if (passwordInput) passwordInput.value = "";
+    state.authModal.submitting = false;
+    await onAuthenticated(user, mode === "register" ? "회원가입이 완료되었습니다." : "로그인했습니다.");
+  } catch (err) {
+    state.authModal.submitting = false;
+    let msg = err && err.message ? err.message : "요청에 실패했습니다.";
+    if (err && err.status === 429) msg = "요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.";
+    setAuthError(msg);
+    if (passwordInput && err && err.status === 401) passwordInput.focus();
+  } finally {
+    state.authModal.submitting = false;
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = AUTH_MODE_COPY[state.authModal.mode].submit;
+    }
+  }
+}
+
+async function handleLogout() {
+  const btn = $("auth-logout-btn");
+  if (btn && btn.disabled) return;
+  if (btn) btn.disabled = true;
+  try {
+    await logoutAccount();
+  } catch (err) {
+    if (btn) btn.disabled = false;
+    showToast("로그아웃하지 못했습니다. 잠시 후 다시 시도해 주세요.", true);
+    return;
+  }
+  if (btn) btn.disabled = false;
+  state.auth.user = null;
+  setBookmarkRemote(false);
+  clearLocalBookmarks();
+  renderAuthUi();
+  showToast("로그아웃했습니다.");
+  const route = parseRoute();
+  if ((route.path === "status" || route.path === "admin") && !isAdminUser()) {
+    location.replace("#/feed");
+  } else {
+    onRouteChange();
+  }
+}
+
+async function initAuth() {
+  let user = null;
+  try {
+    const data = await fetchMe();
+    user = data && data.authenticated ? data.user : null;
+  } catch (err) {
+    user = null;
+  }
+  state.auth.user = user;
+  state.auth.loaded = true;
+  if (user) {
+    setBookmarkRemote(true);
+    try {
+      // 이미 로그인된 세션으로 시작하면 로컬은 서버의 사본이므로 서버 기준으로만 맞춘다.
+      await syncBookmarksWithServer({ mergeLocal: false });
+    } catch (err) {
+      setBookmarkRemote(false);
+      if (err && (err.status === 401 || err.status === 403)) state.auth.user = null;
+    }
+  } else {
+    setBookmarkRemote(false);
+  }
+  renderAuthUi();
+}
+
+// ---------------------------------------------------------------------------
+// 관리자 전용 — 소스 & 시스템 상태 (#/status · #/admin, role === 'admin' 전용)
 // ---------------------------------------------------------------------------
 const OVERALL_STATUS_LABELS = { ok: "정상", degraded: "일부 지연", down: "점검 필요" };
 const CIRCUIT_STATE_LABELS = { CLOSED: "정상", OPEN: "오류", HALF_OPEN: "복구 중" };
@@ -923,9 +1261,13 @@ function statusLabel(map, value, fallback) {
 async function loadStatus() {
   const summaryEl = $("status-summary");
   const bodyEl = $("sources-body");
+  if (!isAdminUser()) {
+    location.replace("#/feed");
+    return;
+  }
   if (summaryEl) summaryEl.replaceChildren(el("p", { class: "muted small-text", text: "상태를 불러오는 중…" }));
   try {
-    const data = await getHealth();
+    const data = await getAdminStatus();
     state.turnstileSiteKey = data.turnstile_site_key || "";
     if (summaryEl) {
       const lastRun = data.last_run && data.last_run.finished_at ? data.last_run : null;
@@ -968,6 +1310,10 @@ async function loadStatus() {
       }
     }
   } catch (err) {
+    if (err && (err.status === 401 || err.status === 403)) {
+      resetSessionState("관리자 로그인이 필요합니다.");
+      return;
+    }
     if (summaryEl) summaryEl.replaceChildren(el("p", { class: "muted small-text", text: "상태를 불러오지 못했습니다." }));
   }
 }
@@ -992,8 +1338,11 @@ function renderBookmarks() {
       title_orig: entry.title_orig,
       url: entry.url,
       summary: entry.summary || {},
-      source: { name: entry.source },
+      source: { name: entry.source, lang: entry.source_lang || "" },
       category: entry.category || "",
+      source_lang: entry.source_lang || "",
+      published_at: entry.published_at || "",
+      pricing_tier: entry.pricing_tier || "",
       tags: [],
       votes: 0,
       related: [],
@@ -1016,10 +1365,17 @@ function renderBookmarks() {
       class: "btn ghost small",
       type: "button",
       text: "삭제",
-      onClick: () => {
-        removeBookmark(entry.id);
-        renderBookmarks();
-        showToast("북마크를 삭제했습니다.");
+      onClick: async () => {
+        if (removeBtn.disabled) return;
+        removeBtn.disabled = true;
+        try {
+          await removeBookmark(entry.id);
+          renderBookmarks();
+          showToast("북마크를 삭제했습니다.");
+        } catch (err) {
+          removeBtn.disabled = false;
+          if (!handleApiAuthError(err)) showToast("북마크를 삭제하지 못했습니다.", true);
+        }
       },
     });
     node.appendChild(el("div", { class: "note-wrap" }, [note, removeBtn]));
@@ -1041,13 +1397,22 @@ function parseRoute() {
 
 function onRouteChange() {
   const route = parseRoute();
-  if (route.path === "radar" || route.path === "status") {
-    // 제거된 레이더 화면과 일반 사용자용 상태 경로는 피드로 보낸다. 관리자 상태 화면은 #/admin 에서만 연다.
+  if (route.path === "radar") {
+    // 제거된 레이더 경로는 피드로 보낸다.
     location.replace("#/feed");
     return;
   }
-  const views = ["feed", "bookmarks", "search", "admin"];
-  const view = views.indexOf(route.path) >= 0 ? route.path : "feed";
+  let view = "feed";
+  if (route.path === "bookmarks") view = "bookmarks";
+  else if (route.path === "search") view = "search";
+  else if (route.path === "status" || route.path === "admin") view = "status";
+
+  // 상태 화면(#/status · #/admin)은 로그인한 관리자(role === 'admin')만 볼 수 있다.
+  // 비로그인 또는 일반 사용자는 별도 안내 없이 즉시 피드로 보낸다 (로그인 후 상단 '상태' 탭이 나타남).
+  if (view === "status" && !isAdminUser()) {
+    location.replace("#/feed");
+    return;
+  }
   state.view = view;
 
   const sections = document.querySelectorAll(".view");
@@ -1067,7 +1432,7 @@ function onRouteChange() {
     }
   } else if (view === "bookmarks") {
     renderBookmarks();
-  } else if (view === "admin") {
+  } else if (view === "status") {
     loadStatus();
   } else if (view === "search") {
     loadSearch(route.params.get("q") || "");
@@ -1090,6 +1455,26 @@ function initEvents() {
       applyTheme(current === "dark" ? "light" : "dark");
     });
   }
+
+  // 로그인 / 회원가입 모달 · 헤더 계정 버튼
+  const loginBtn = $("auth-login-btn");
+  if (loginBtn) loginBtn.addEventListener("click", () => openAuthModal("login"));
+  const logoutBtn = $("auth-logout-btn");
+  if (logoutBtn) logoutBtn.addEventListener("click", () => handleLogout());
+  const modal = $("auth-modal");
+  if (modal) {
+    modal.addEventListener("click", (event) => {
+      if (event.target === modal) closeAuthModal();
+    });
+  }
+  const modalClose = $("auth-modal-close");
+  if (modalClose) modalClose.addEventListener("click", () => closeAuthModal());
+  const tabLogin = $("auth-tab-login");
+  if (tabLogin) tabLogin.addEventListener("click", () => setAuthModalMode("login"));
+  const tabRegister = $("auth-tab-register");
+  if (tabRegister) tabRegister.addEventListener("click", () => setAuthModalMode("register"));
+  const authForm = $("auth-form");
+  if (authForm) authForm.addEventListener("submit", handleAuthSubmit);
 
   const searchForm = $("search-form");
   const searchInput = $("search-input");
@@ -1190,8 +1575,8 @@ function initEvents() {
       const file = importInput.files && importInput.files[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = () => {
-        const added = importBookmarksJson(String(reader.result || ""));
+      reader.onload = async () => {
+        const added = await importBookmarksJson(String(reader.result || ""));
         if (added < 0) {
           showToast("가져올 수 없는 JSON 파일입니다.", true);
           return;
@@ -1210,13 +1595,17 @@ function initEvents() {
   window.addEventListener("hashchange", onRouteChange);
 
   document.addEventListener("keydown", (event) => {
-    if (event.key === "/" && searchInput) {
+    if (event.key === "/" && searchInput && !state.authModal.open) {
       const tag = (document.activeElement && document.activeElement.tagName) || "";
       if (tag !== "INPUT" && tag !== "TEXTAREA") {
         event.preventDefault();
         searchInput.focus();
       }
     } else if (event.key === "Escape") {
+      if (state.authModal.open) {
+        closeAuthModal();
+        return;
+      }
       const popover = $("date-popover");
       if (popover && !popover.classList.contains("hidden")) {
         closeCalendar();
@@ -1231,9 +1620,12 @@ function initEvents() {
   });
 }
 
-function init() {
+async function init() {
   initTheme();
   registerServiceWorker();
+
+  // 북마크·관리자 메뉴를 첫 화면부터 올바르게 그리도록 로그인 상태를 먼저 확인한다.
+  await initAuth();
   initEvents();
 
   initPushButton({ button: $("push-toggle"), onToast: showToast });

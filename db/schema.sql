@@ -213,3 +213,32 @@ CREATE INDEX IF NOT EXISTS idx_source_health_circuit     ON source_health(circui
 CREATE INDEX IF NOT EXISTS idx_tech_radar_week_score     ON tech_radar(week_key, score DESC);
 CREATE INDEX IF NOT EXISTS idx_push_subscriptions_active ON push_subscriptions(active);
 CREATE INDEX IF NOT EXISTS idx_crawler_runs_started      ON crawler_runs(started_at DESC);
+
+-- ---------------------------------------------------------------------
+-- 11. 사용자 계정 (일반 회원가입·로그인 + 관리자 role)
+-- ---------------------------------------------------------------------
+-- password_hash 형식: 'salt_hex:hash_hex' (PBKDF2-SHA256 10,000회, 16바이트 랜덤 솔트, 32바이트 파생키)
+-- Cloudflare Workers 무료 CPU 10ms 예산 안에서 검증되도록 반복 횟수를 10,000회로 유지한다.
+CREATE TABLE IF NOT EXISTS users (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  email         TEXT NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL,
+  role          TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'admin')),
+  created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+);
+
+-- ---------------------------------------------------------------------
+-- 12. 사용자별 클라우드 북마크 (로그인 시 localStorage 북마크를 병합·동기화)
+-- ---------------------------------------------------------------------
+-- articles.id 는 sha256(url_norm)[:16] 인 TEXT(16자 hex) 이므로 article_id 도 TEXT 로 맞춘다.
+-- (SQLite 정수 선언으로 두면 전부 숫자로만 이루어진 hex id 가 정수로 변환돼 조인·삭제가 어긋날 수 있다.)
+CREATE TABLE IF NOT EXISTS user_bookmarks (
+  user_id    INTEGER NOT NULL,
+  article_id TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  PRIMARY KEY (user_id, article_id),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (article_id) REFERENCES articles(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_bookmarks_user ON user_bookmarks(user_id, created_at DESC);

@@ -8,7 +8,7 @@
   <title>AI·바이브 코딩 뉴스</title>
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/css/style.css?v=1.0.0">
+  <link rel="stylesheet" href="/css/style.css?v=1.0.1">
 </head>
 <body>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -22,6 +22,7 @@
       <nav class="nav" aria-label="주요 메뉴">
         <a href="#/feed" class="nav-link" data-nav="feed">뉴스</a>
         <a href="#/bookmarks" class="nav-link" data-nav="bookmarks">북마크</a>
+        <a href="#/status" class="nav-link is-hidden" id="nav-status" data-nav="status" hidden>상태</a>
       </nav>
 
       <form id="search-form" class="search-form" role="search">
@@ -31,6 +32,9 @@
       </form>
 
       <div class="header-actions">
+        <span id="auth-email" class="auth-email hidden"></span>
+        <button id="auth-login-btn" class="text-btn" type="button" aria-label="로그인">로그인</button>
+        <button id="auth-logout-btn" class="text-btn hidden" type="button" aria-label="로그아웃">로그아웃</button>
         <button id="theme-toggle" class="text-btn" type="button" aria-label="다크/라이트 테마 전환" title="테마 전환">다크 모드</button>
         <button id="push-toggle" class="text-btn" type="button" aria-label="Web Push 알림 구독" title="알림">알림</button>
       </div>
@@ -106,7 +110,7 @@
           <input id="bookmarks-import" type="file" accept="application/json,.json" class="sr-only">
         </div>
       </div>
-      <p class="muted small-text view-desc">로그인 없이 이 기기의 브라우저에 저장됩니다.</p>
+      <p class="muted small-text view-desc" id="bookmarks-desc">로그인하면 북마크가 계정에 동기화되어 어느 기기에서나 같은 목록을 볼 수 있습니다. 로그인 전에는 이 브라우저에만 저장됩니다.</p>
       <div id="bookmarks-list" class="feed"></div>
     </section>
 
@@ -119,8 +123,8 @@
       <div id="search-results" class="feed" aria-live="polite"></div>
     </section>
 
-    <!-- 관리자 전용: 소스 & 시스템 상태 (#/admin 직접 접근 시에만 표시) -->
-    <section id="view-status" class="view hidden" data-view="admin">
+    <!-- 관리자 전용: 소스 & 시스템 상태 (#/status · #/admin — 관리자 로그인 시에만 표시, 그 외에는 #/feed 로 이동) -->
+    <section id="view-status" class="view hidden" data-view="status">
       <div class="section-head">
         <div class="admin-head">
           <h2>관리자 · 소스 &amp; 시스템 상태</h2>
@@ -146,14 +150,41 @@
   <footer class="site-footer">
     <div class="footer-inner">
       <span>AI·바이브 코딩 뉴스</span>
-      <span class="muted small-text">날짜는 한국 시간(Asia/Seoul) 기준입니다.</span>
     </div>
   </footer>
 
   <div id="turnstile-container" class="turnstile-container hidden" aria-hidden="true"></div>
+
+  <!-- 로그인 / 회원가입 모달 -->
+  <div id="auth-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title" hidden>
+    <div class="modal-card" role="document">
+      <div class="modal-head">
+        <h2 id="auth-modal-title" class="modal-title">로그인</h2>
+        <button id="auth-modal-close" class="modal-close" type="button" aria-label="닫기">✕</button>
+      </div>
+      <div class="auth-tabs" role="tablist" aria-label="로그인 또는 회원가입">
+        <button id="auth-tab-login" class="auth-tab active" type="button" role="tab" aria-selected="true" data-auth-mode="login">로그인</button>
+        <button id="auth-tab-register" class="auth-tab" type="button" role="tab" aria-selected="false" data-auth-mode="register">회원가입</button>
+      </div>
+      <form id="auth-form" class="auth-form" novalidate>
+        <label class="auth-field" for="auth-email-input">
+          <span class="auth-label">이메일</span>
+          <input id="auth-email-input" name="email" type="email" inputmode="email" autocomplete="email" placeholder="name@example.com" maxlength="254" required>
+        </label>
+        <label class="auth-field" for="auth-password-input">
+          <span class="auth-label">비밀번호</span>
+          <input id="auth-password-input" name="password" type="password" autocomplete="current-password" placeholder="6자 이상" maxlength="200" required>
+        </label>
+        <p id="auth-error" class="auth-error hidden" role="alert"></p>
+        <p id="auth-hint" class="auth-hint muted small-text">로그인하면 이 기기의 북마크가 계정에 자동으로 병합·동기화됩니다.</p>
+        <button id="auth-submit" class="btn auth-submit" type="submit">로그인</button>
+      </form>
+    </div>
+  </div>
+
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <noscript><p class="noscript">이 사이트는 JavaScript 가 필요합니다.</p></noscript>
-  <script type="module" src="/js/app.js?v=1.0.0"></script>
+  <script type="module" src="/js/app.js?v=1.0.1"></script>
 </body>
 </html>

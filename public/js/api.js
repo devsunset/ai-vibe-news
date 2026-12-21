@@ -164,6 +164,82 @@ export async function getHealth() {
   return requestJson("/api/health");
 }
 
+// ---------------------------------------------------------------------------
+// 사용자 인증 · 클라우드 북마크 · 관리자 상태
+// ---------------------------------------------------------------------------
+const JSON_HEADERS = { "Content-Type": "application/json", Accept: "application/json" };
+
+export async function fetchMe() {
+  return requestJson("/api/auth/me", { credentials: "same-origin", cache: "no-store" });
+}
+
+export async function registerAccount(email, password) {
+  return requestJson("/api/auth/register", {
+    method: "POST",
+    credentials: "same-origin",
+    cache: "no-store",
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ email, password }),
+  });
+}
+
+export async function loginAccount(email, password) {
+  return requestJson("/api/auth/login", {
+    method: "POST",
+    credentials: "same-origin",
+    cache: "no-store",
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ email, password }),
+  });
+}
+
+export async function logoutAccount() {
+  return requestJson("/api/auth/logout", {
+    method: "POST",
+    credentials: "same-origin",
+    cache: "no-store",
+    headers: { Accept: "application/json" },
+  });
+}
+
+export async function fetchBookmarks() {
+  return requestJson("/api/bookmarks", { credentials: "same-origin", cache: "no-store" });
+}
+
+export async function addBookmarkApi(articleId) {
+  return requestJson("/api/bookmarks", {
+    method: "POST",
+    credentials: "same-origin",
+    cache: "no-store",
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ article_id: articleId }),
+  });
+}
+
+export async function mergeBookmarksApi(articleIds) {
+  return requestJson("/api/bookmarks", {
+    method: "POST",
+    credentials: "same-origin",
+    cache: "no-store",
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ article_ids: articleIds }),
+  });
+}
+
+export async function deleteBookmarkApi(articleId) {
+  return requestJson("/api/bookmarks", {
+    method: "DELETE",
+    credentials: "same-origin",
+    cache: "no-store",
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ article_id: articleId }),
+  });
+}
+
+export async function getAdminStatus() {
+  return requestJson("/api/admin/status", { credentials: "same-origin", cache: "no-store" });
+}
+
 export async function getPushConfig() {
   return requestJson("/api/push");
 }
