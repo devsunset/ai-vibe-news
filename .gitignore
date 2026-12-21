@@ -36,3 +36,6 @@ Thumbs.db
 .vscode/
 node_modules/
 *.log
+
+# Wrangler 로컬 캐시 (배포 시 생성)
+.wrangler/
