@@ -211,7 +211,7 @@
 | `index.html` | 시맨틱 SPA 셸(뉴스 피드·레이더·북마크·검색·상태 뷰, 챗 패널, 토스트). 인라인 스크립트/스타일 없음 |
 | `_headers` | CSP(`default-src 'self'`, `script-src 'self' https://challenges.cloudflare.com`, `frame-ancestors 'none'` 등), HSTS, X-Frame-Options DENY, Permissions-Policy |
 | `manifest.json` | PWA 매니페스트(standalone, SVG 아이콘 any/maskable) |
-| `sw.js` | 앱 셸 오프라인 캐시(정적 cache-first, 내비게이션 network-first, API network-only), `push` / `notificationclick` / `pushsubscriptionchange` |
+| `sw.js` | 앱 셸 오프라인 캐시(정적 자산·내비게이션 모두 network-first — 성공 시 캐시 갱신, 오프라인 시에만 캐시 폴백, API network-only), `push` / `notificationclick` / `pushsubscriptionchange` |
 | `js/api.js` | fetch 래퍼(45초 메모리 캐시), `safeHttpsUrl()`, SSE `streamChat()` 파서, 라벨 상수 |
 | `js/app.js` | 해시 라우터, 날짜·카테고리 필터, 기사 리스트/레이더 canvas/상태/북마크 렌더링, Turnstile 투표, 테마, "/" 단축키 |
 | `js/bookmarks.js` | localStorage 북마크 + 메모 + JSON 내보내기/가져오기(https URL·id 검증) |
