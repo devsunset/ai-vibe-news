@@ -307,6 +307,7 @@ html[data-theme="dark"] .date-popover { box-shadow: 0 12px 32px rgba(0, 0, 0, 0.
 
 /* ---------- 카드 하단 액션: 원문 보기 · 북마크 | 더 보기 (32px 동일 기준선) ---------- */
 .card-actions {
+  position: relative;
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   margin-top: 12px; flex-wrap: wrap;
 }
@@ -332,7 +333,9 @@ html[data-theme="dark"] .date-popover { box-shadow: 0 12px 32px rgba(0, 0, 0, 0.
 .article-more > summary::after { content: "+"; font-weight: 600; }
 .article-more[open] > summary::after { content: "−"; }
 .article-more[open] { flex: 1 0 100%; }
-.article-more[open] > summary { display: flex; width: fit-content; margin-left: auto; }
+/* 펼침 상태에서도 '더 보기 −' 는 첫 줄 오른쪽 기준선을 그대로 유지하고 상세 박스만 아래에 흐른다 */
+.article-more[open] > summary { position: absolute; top: 0; right: 0; margin: 0; }
+.article-more[open] .article-detail { margin-top: 0; }
 .article-detail {
   margin-top: 12px; padding: 14px 16px;
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
