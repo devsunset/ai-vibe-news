@@ -183,7 +183,7 @@ async def fetch_all(sources: list[dict[str, Any]], client: Any, etag_store: ETag
                     breaker: CircuitBreaker, defaults: dict[str, Any]) -> tuple[list[RawItem], list[dict[str, Any]], dict[str, Any]]:
     timeout_s = float(defaults.get("timeout_s", 8))
     # YouTube RSS 는 503 재시도 여유를 두기 위해 유튜브 소스에만 더 긴 타임아웃을 적용한다.
-    youtube_timeout_s = float(defaults.get("youtube_timeout_s", 20))
+    youtube_timeout_s = float(defaults.get("youtube_timeout_s", 30))
     max_items = int(defaults.get("max_items_per_source", 15))
     stats: dict[str, Any] = {"ok": 0, "failed": 0, "skipped": 0, "errors": []}
     items: list[RawItem] = []
@@ -199,12 +199,15 @@ async def fetch_all(sources: list[dict[str, Any]], client: Any, etag_store: ETag
         if "news.google.com/" in str(source.get("url") or ""):
             google_news_order[source["id"]] = len(google_news_order)
     google_news_stagger_s = 0.8
-    # YouTube RSS 채널도 같은 호스트에 몰리지 않게 0.35초 간격으로 순차 출발시킨다(503 완화).
+    # YouTube RSS 는 같은 IP 에서 초당 2건을 넘기면 503 을 돌려주므로, 유튜브 소스만
+    # 한 번에 하나씩 1초 간격으로 직렬 요청한다(재시도 횟수까지 포함해 속도를 제한).
     youtube_order: dict[str, int] = {}
     for source in sources:
         if "youtube.com/feeds/" in str(source.get("url") or ""):
             youtube_order[source["id"]] = len(youtube_order)
-    youtube_stagger_s = 0.35
+    youtube_lock = asyncio.Lock()
+    youtube_state = {"last_start": 0.0}
+    youtube_min_interval_s = 1.0
 
     async def _one(source: dict[str, Any]) -> tuple[str, str, list[RawItem], str, int | None]:
         sid = source["id"]
@@ -214,17 +217,25 @@ async def fetch_all(sources: list[dict[str, Any]], client: Any, etag_store: ETag
         stagger_idx = google_news_order.get(sid, 0)
         if stagger_idx > 0:
             await asyncio.sleep(google_news_stagger_s * stagger_idx)
-        yt_idx = youtube_order.get(sid, 0)
-        if yt_idx > 0:
-            await asyncio.sleep(youtube_stagger_s * yt_idx)
         src_timeout_s = float(source.get("timeout_s") or (
             youtube_timeout_s if source.get("category") == "youtube" else timeout_s
         ))
         try:
-            result = await asyncio.wait_for(
-                fetch_source(source, client, etag_store, max_items=max_items),
-                timeout=src_timeout_s + 1.0,
-            )
+            if sid in youtube_order:
+                async with youtube_lock:
+                    wait_s = youtube_state["last_start"] + youtube_min_interval_s - time.monotonic()
+                    if wait_s > 0:
+                        await asyncio.sleep(wait_s)
+                    youtube_state["last_start"] = time.monotonic()
+                    result = await asyncio.wait_for(
+                        fetch_source(source, client, etag_store, max_items=max_items),
+                        timeout=src_timeout_s + 1.0,
+                    )
+            else:
+                result = await asyncio.wait_for(
+                    fetch_source(source, client, etag_store, max_items=max_items),
+                    timeout=src_timeout_s + 1.0,
+                )
             return sid, "ok", result.items, f"items={len(result.items)}", result.http_status
         except asyncio.TimeoutError:
             return sid, "failed", [], f"timeout > {src_timeout_s + 1.0:.0f}s", None
@@ -401,11 +412,20 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
         # -------- 2) 중복 제거 & 클러스터링 --------
         all_clusters: list[Cluster] = dedup_and_cluster(items)
         ranked = sorted(all_clusters, key=lambda c: score_cluster(c, None, now)[0], reverse=True)
-        selected = ranked[: max(0, int(args.max_articles))]
-
-        existing_hashes = await publisher.existing_url_hashes([c.url_hash for c in selected])
-        already_published = sum(1 for c in selected if c.url_hash in existing_hashes)
-        selected = [c for c in selected if c.url_hash not in existing_hashes]
+        # 이미 발행된 클러스터(URL 해시)는 상한(max_articles) 계산 전에 제외한다.
+        # 발행분이 상한을 차지하면 새 기사·새 YouTube 영상이 밀려나 적재될 자리가 사라진다.
+        existing_hashes = await publisher.existing_url_hashes([c.url_hash for c in ranked])
+        new_ranked = [c for c in ranked if c.url_hash not in existing_hashes]
+        already_published = len(ranked) - len(new_ranked)
+        # 유튜브 클러스터는 별도 상한(youtube_max_articles, 기본 20)으로 먼저 선별한 뒤
+        # 남은 자리를 일반 클러스터로 채운다 — 일반 뉴스 상위권에 밀려 유튜브 탭이 비지 않도록.
+        max_articles = max(0, int(args.max_articles))
+        yt_max = max(0, int(getattr(args, "youtube_max_articles", 0) or os.getenv("YOUTUBE_MAX_ARTICLES") or 20))
+        yt_new = [c for c in new_ranked if normalize_category(c.representative.category) == "youtube"]
+        other_new = [c for c in new_ranked if normalize_category(c.representative.category) != "youtube"]
+        picked = yt_new[:yt_max] + other_new[: max(0, max_articles - min(len(yt_new), yt_max))]
+        picked_hashes = {c.url_hash for c in picked}
+        selected = [c for c in new_ranked if c.url_hash in picked_hashes]
 
         # -------- 3) 본문 추출(메모리) + 4) LLM 요약 --------
         extractor = Extractor()
@@ -592,6 +612,8 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
             "items_older_skipped": items_older_skipped,
             "clusters_before_limit": len(all_clusters),
             "clusters_selected": len(selected) + already_published,
+            "clusters_new_selected": len(selected),
+            "youtube_clusters_selected": sum(1 for c in selected if normalize_category(c.representative.category) == "youtube"),
             "already_published_skipped": already_published,
             "articles_inserted": inserted,
             "summaries_done": summarized_done,
@@ -632,6 +654,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="ai-vibe-news v3.1 pipeline")
     parser.add_argument("--dry-run", action="store_true", help="네트워크/Cloudflare 없이 로컬 SQLite 로 스모크 테스트")
     parser.add_argument("--max-articles", type=int, default=80, help="한 실행에서 요약·적재할 최대 클러스터 수 (기본 80)")
+    parser.add_argument("--youtube-max-articles", dest="youtube_max_articles", type=int, default=None,
+                        help="한 실행에서 우선 선별할 최대 유튜브 클러스터 수 (기본: 환경변수 YOUTUBE_MAX_ARTICLES 또는 20)")
     parser.add_argument("--weekly", action="store_true", help="주간 콜드 티어링 강제 실행 (--cold-tier 와 동일)")
     parser.add_argument("--cold-tier", action="store_true", help="90일 콜드 티어링 강제 실행")
     parser.add_argument("--no-push", action="store_true", help=argparse.SUPPRESS)

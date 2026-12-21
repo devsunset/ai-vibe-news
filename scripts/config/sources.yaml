@@ -17,7 +17,7 @@ version: "3.1"
 
 defaults:
   timeout_s: 8                 # 소스별 강제 타임아웃 (Circuit Breaker)
-  youtube_timeout_s: 20        # YouTube RSS(503 재시도 2회 포함) 소스 전용 타임아웃
+  youtube_timeout_s: 30        # YouTube RSS(503 재시도 최대 7회 포함) 소스 전용 타임아웃
   max_items_per_source: 20
   circuit_failure_threshold: 3 # 3회 연속 실패 시 OPEN(격리)
   circuit_cooldown_minutes: 180

@@ -70,8 +70,8 @@ async def fetch(source: dict[str, Any], client: Any, etag_store: ETagStore | Non
 
     youtube = _is_youtube_source(source)
     keyword_filter = source.get("keyword_filter") or []
-    # YouTube RSS 는 짧은 간격의 요청에 503 을 간헐적으로 돌려준다 → 유튜브 소스만 2회까지 재시도.
-    attempts = 3 if youtube else 1
+    # YouTube RSS 는 같은 채널도 요청마다 200/503 이 무작위로 갈리는 경우가 잦다 → 유튜브 소스만 최대 7회 재시도.
+    attempts = 8 if youtube else 1
     resp = None
     last_exc: Exception | None = None
     for attempt in range(attempts):
@@ -80,11 +80,11 @@ async def fetch(source: dict[str, Any], client: Any, etag_store: ETagStore | Non
         except Exception as exc:  # httpx.TimeoutException, ConnectError 등
             last_exc = exc
             if attempt < attempts - 1:
-                await asyncio.sleep(1.0 * (attempt + 1))
+                await asyncio.sleep(0.5 * (attempt + 1))
                 continue
             raise FetchError(f"{source.get('id')}: 요청 실패 ({type(exc).__name__}: {exc})") from exc
         if youtube and resp.status_code in YOUTUBE_RETRY_STATUSES and attempt < attempts - 1:
-            await asyncio.sleep(1.0 * (attempt + 1))
+            await asyncio.sleep(0.5 * (attempt + 1))
             continue
         break
     if resp is None:  # pragma: no cover - 방어적 처리
