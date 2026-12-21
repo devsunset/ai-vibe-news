@@ -82,7 +82,7 @@ export function initPushButton(options) {
       });
       await subscribePush(subscription.toJSON());
       button.textContent = "🔕";
-      onToast("알림 구독 완료! 아침 브리핑 Top 5 와 속보를 보내드립니다.");
+      onToast("알림 구독 완료! 아침 주요 뉴스 Top 5 와 속보를 보내드립니다.");
     } catch (err) {
       onToast("알림 구독에 실패했습니다: " + (err && err.message ? err.message : "알 수 없는 오류"), true);
     } finally {

@@ -20,7 +20,7 @@
         <span class="brand-text">AI·바이브 코딩 <small>데일리 뉴스</small></span>
       </a>
       <nav class="nav" aria-label="주요 메뉴">
-        <a href="#/feed" class="nav-link" data-nav="feed">오늘 브리핑</a>
+        <a href="#/feed" class="nav-link" data-nav="feed">오늘의 뉴스</a>
         <a href="#/radar" class="nav-link" data-nav="radar">기술 레이더</a>
         <a href="#/bookmarks" class="nav-link" data-nav="bookmarks">북마크</a>
         <a href="#/status" class="nav-link" data-nav="status">소스·상태</a>
@@ -38,15 +38,18 @@
   </header>
 
   <main id="main" class="main">
-    <!-- 오늘 브리핑 -->
+    <!-- 오늘의 뉴스 -->
     <section id="view-feed" class="view" data-view="feed">
+      <div class="feed-hero">
+        <h1 class="feed-title">오늘의 AI·바이브 코딩 뉴스</h1>
+        <p class="feed-subtitle muted">크롤링한 AI 새소식을 기사 카드로 정리했습니다. 제목을 누르면 원문으로 이동합니다.</p>
+        <span id="generated-at" class="muted small-text"></span>
+      </div>
+
       <section class="panel top5-section" aria-labelledby="top5-title">
         <div class="section-head">
-          <h2 id="top5-title">오늘의 Top 5</h2>
-          <div class="section-head-actions">
-            <span id="generated-at" class="muted"></span>
-            <button id="top5-listen" class="btn small" type="button">🎧 3분 브리핑 듣기</button>
-          </div>
+          <h2 id="top5-title">주요 뉴스</h2>
+          <span class="muted small-text">오늘의 중요 기사 5선</span>
         </div>
         <div id="top5" class="top5-grid" aria-live="polite"></div>
       </section>
@@ -63,11 +66,9 @@
         </div>
       </section>
 
-      <section class="stack-controls" aria-label="내 스택 맞춤">
-        <span class="muted">내 스택 기준 가중치:</span>
-        <div id="stack-chips" class="chips small"></div>
-      </section>
-
+      <div class="section-head feed-head">
+        <h2>전체 뉴스</h2>
+      </div>
       <div id="feed" class="feed" aria-live="polite"></div>
       <div class="load-more-wrap">
         <button id="load-more" class="btn hidden" type="button">더 보기</button>
@@ -140,24 +141,11 @@
     </section>
   </main>
 
-  <!-- 오디오 브리핑 플레이어 -->
-  <div id="audio-bar" class="audio-bar hidden" role="region" aria-label="오디오 브리핑 플레이어">
-    <span class="audio-icon" aria-hidden="true">🎧</span>
-    <div class="audio-info">
-      <strong id="audio-title">3분 오디오 브리핑</strong>
-      <span id="audio-status" class="muted small-text">대기 중</span>
-    </div>
-    <div class="audio-controls">
-      <button id="audio-play" class="btn small" type="button">▶ 재생</button>
-      <button id="audio-stop" class="btn small" type="button">■ 정지</button>
-    </div>
-  </div>
-
   <!-- RAG 챗봇 -->
-  <button id="chat-toggle" class="chat-toggle" type="button" aria-label="AI 브리핑 챗 열기">💬 AI 챗</button>
-  <section id="chat-panel" class="chat-panel hidden" aria-label="AI 브리핑 챗" role="dialog" aria-modal="false">
+  <button id="chat-toggle" class="chat-toggle" type="button" aria-label="AI 뉴스 챗 열기">💬 AI 뉴스 챗</button>
+  <section id="chat-panel" class="chat-panel hidden" aria-label="AI 뉴스 챗" role="dialog" aria-modal="false">
     <header class="chat-header">
-      <strong>AI 브리핑 챗</strong>
+      <strong>AI 뉴스 챗</strong>
       <button id="chat-close" class="icon-btn" type="button" aria-label="챗 닫기">✕</button>
     </header>
     <div id="chat-messages" class="chat-messages" aria-live="polite">

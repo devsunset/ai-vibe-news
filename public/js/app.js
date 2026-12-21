@@ -25,24 +25,19 @@ import {
   importBookmarksJson,
   onBookmarksChanged,
 } from "./bookmarks.js";
-import { BriefingPlayer } from "./audio.js";
 import { initChat } from "./chat.js";
 import { initPushButton } from "./push.js";
 
-const STACK_KEY = "aivn_stack_tags_v1";
 const THEME_KEY = "aivn_theme";
-const STACK_OPTIONS = ["Ubuntu", "Cloudflare", "Python", "무료", "로컬 LLM", "MCP", "Docker", "보안"];
 
 const state = {
   view: "feed",
   feed: { category: "", sort: "score", cursor: null, items: [], top5: [], loading: false, done: false, generatedAt: null },
-  stackTags: loadStackTags(),
   turnstileSiteKey: null,
   turnstileScriptPromise: null,
 };
 
 let toastTimer = null;
-let audioPlayer = null;
 
 // ---------------------------------------------------------------------------
 // DOM 헬퍼 (textContent 만 사용)
@@ -99,27 +94,6 @@ function showToast(message, isError) {
 }
 
 // ---------------------------------------------------------------------------
-// 설정 저장
-// ---------------------------------------------------------------------------
-function loadStackTags() {
-  try {
-    const raw = localStorage.getItem(STACK_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed.filter((t) => STACK_OPTIONS.indexOf(t) >= 0) : [];
-  } catch (err) {
-    return [];
-  }
-}
-
-function saveStackTags() {
-  try {
-    localStorage.setItem(STACK_KEY, JSON.stringify(state.stackTags));
-  } catch (err) {
-    // ignore
-  }
-}
-
-// ---------------------------------------------------------------------------
 // 테마
 // ---------------------------------------------------------------------------
 function applyTheme(theme) {
@@ -147,7 +121,7 @@ function initTheme() {
 }
 
 // ---------------------------------------------------------------------------
-// 칩 (카테고리 / 내 스택)
+// 칩 (카테고리)
 // ---------------------------------------------------------------------------
 function renderCategoryChips() {
   const container = $("category-chips");
@@ -170,32 +144,6 @@ function renderCategoryChips() {
           state.feed.category = opt.key;
           renderCategoryChips();
           loadFeed(true);
-        },
-      })
-    );
-  }
-}
-
-function renderStackChips() {
-  const container = $("stack-chips");
-  if (!container) return;
-  container.replaceChildren();
-  for (let i = 0; i < STACK_OPTIONS.length; i++) {
-    const tag = STACK_OPTIONS[i];
-    const active = state.stackTags.indexOf(tag) >= 0;
-    container.appendChild(
-      el("button", {
-        class: "chip" + (active ? " active" : ""),
-        type: "button",
-        "aria-pressed": active ? "true" : "false",
-        text: tag,
-        onClick: () => {
-          const idx = state.stackTags.indexOf(tag);
-          if (idx >= 0) state.stackTags.splice(idx, 1);
-          else state.stackTags.push(tag);
-          saveStackTags();
-          renderStackChips();
-          if (state.view === "feed") renderFeed();
         },
       })
     );
@@ -494,37 +442,13 @@ async function handleVote(card, button) {
 // ---------------------------------------------------------------------------
 // 피드
 // ---------------------------------------------------------------------------
-function applyStackBoost(items) {
-  if (!state.stackTags.length) return items.slice();
-  const tags = state.stackTags.map((t) => t.toLowerCase());
-  const scored = items.map((item) => {
-    const summary = item.summary || {};
-    const hay = [
-      item.title_ko || "",
-      item.title_orig || "",
-      (item.tags || []).join(" "),
-      (summary.summary_3lines || []).join(" "),
-      summary.why_it_matters || "",
-    ]
-      .join(" ")
-      .toLowerCase();
-    let boost = 0;
-    for (let i = 0; i < tags.length; i++) {
-      if (hay.indexOf(tags[i]) !== -1) boost += 8;
-    }
-    return { item, boost };
-  });
-  scored.sort((a, b) => (Number(b.item.score) || 0) + b.boost - ((Number(a.item.score) || 0) + a.boost));
-  return scored.map((s) => s.item);
-}
-
 function renderTop5() {
   const container = $("top5");
   if (!container) return;
   container.replaceChildren();
   const items = state.feed.top5 || [];
   if (!items.length) {
-    container.appendChild(el("p", { class: "muted", text: "오늘의 Top 5 가 아직 없습니다. 첫 배치가 끝나면 채워집니다." }));
+    container.appendChild(el("p", { class: "muted", text: "주요 뉴스가 아직 없습니다. 첫 배치가 끝나면 채워집니다." }));
     return;
   }
   for (let i = 0; i < items.length; i++) {
@@ -538,7 +462,7 @@ function renderFeed() {
   const container = $("feed");
   if (!container) return;
   container.replaceChildren();
-  const items = state.feed.sort === "score" ? applyStackBoost(state.feed.items) : state.feed.items;
+  const items = state.feed.items;
   if (!items.length) {
     container.appendChild(el("p", { class: "muted", text: "표시할 기사가 없습니다." }));
     return;
@@ -574,7 +498,6 @@ async function loadFeed(reset) {
       feed.top5 = Array.isArray(data.top5) ? data.top5 : items.slice(0, 5);
       feed.generatedAt = data.generated_at || (data.cached ? feed.generatedAt : null);
       renderTop5();
-      if (audioPlayer) audioPlayer.load(feed.top5);
     } else {
       feed.items = feed.items.concat(items);
     }
@@ -929,18 +852,6 @@ function initEvents() {
     });
   }
 
-  const top5Listen = $("top5-listen");
-  if (top5Listen && audioPlayer) {
-    top5Listen.addEventListener("click", () => {
-      if (!state.feed.top5.length) {
-        showToast("브리핑을 만들 Top 5 가 아직 없습니다.", true);
-        return;
-      }
-      audioPlayer.load(state.feed.top5);
-      audioPlayer.toggle();
-    });
-  }
-
   const exportBtn = $("bookmarks-export");
   if (exportBtn) {
     exportBtn.addEventListener("click", () => {
@@ -1004,14 +915,6 @@ function init() {
   registerServiceWorker();
   initEvents();
 
-  audioPlayer = new BriefingPlayer({
-    barEl: $("audio-bar"),
-    titleEl: $("audio-title"),
-    statusEl: $("audio-status"),
-    playBtn: $("audio-play"),
-    stopBtn: $("audio-stop"),
-  });
-
   initChat({
     toggleBtn: $("chat-toggle"),
     panel: $("chat-panel"),
@@ -1025,7 +928,6 @@ function init() {
   initPushButton({ button: $("push-toggle"), onToast: showToast });
 
   renderCategoryChips();
-  renderStackChips();
   onRouteChange();
 }
 

@@ -4,7 +4,7 @@
  *  - Web Push 수신(push) / 알림 클릭(notificationclick) / 구독 갱신(pushsubscriptionchange)
  *    ※ 실제 푸시 암호화·발송은 GitHub Actions 의 Python pywebpush 가 담당한다.
  */
-const VERSION = "v3.1.0";
+const VERSION = "v3.2.0";
 const CACHE_NAME = "ai-vibe-news-" + VERSION;
 const APP_SHELL = [
   "/",
@@ -13,7 +13,6 @@ const APP_SHELL = [
   "/js/app.js",
   "/js/api.js",
   "/js/bookmarks.js",
-  "/js/audio.js",
   "/js/chat.js",
   "/js/push.js",
   "/manifest.json",
@@ -114,7 +113,7 @@ self.addEventListener("fetch", (event) => {
 self.addEventListener("push", (event) => {
   let payload = {
     title: "AI·바이브 코딩 데일리 뉴스",
-    body: "새 브리핑이 업데이트되었습니다.",
+    body: "새 AI 뉴스가 업데이트되었습니다.",
     url: "/",
     tag: "daily-top5",
     data: {},
