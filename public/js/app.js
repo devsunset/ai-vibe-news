@@ -790,7 +790,7 @@ function createCard(card, options) {
   const origTitleText = String(card.title_orig || "").trim();
   const origTitle =
     origTitleText && origTitleText !== String(titleText).trim()
-      ? el("p", { class: "article-orig-title", text: origTitleText })
+      ? el("p", { class: "article-orig-title", text: "[원문제목] " + origTitleText })
       : null;
 
   // 4) 핵심 한줄 요약 (기존 '왜 중요할까' 라벨 → '핵심 한줄 요약') — 원문 제목 바로 아래 강조 줄
