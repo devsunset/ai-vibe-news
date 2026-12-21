@@ -1641,14 +1641,12 @@ function createAdminSourceRow(s) {
     : statusLabel(CIRCUIT_STATE_LABELS, s.circuit_state || "CLOSED", "정상");
   const stateClass = disabled ? "state-disabled" : "state-" + (s.circuit_state || "CLOSED");
   const name = s.source_name || s.source_id || "";
-  const kwCount = Array.isArray(s.keyword_filter) ? s.keyword_filter.length : 0;
 
   const meta = el("div", { class: "source-meta" }, [
     el("span", {
-      class: "source-badge" + ((s.source_type || "") === "youtube" ? " badge-youtube" : ""),
+      class: "source-badge",
       text: sourceTypeLabel(s.source_type),
     }),
-    kwCount ? el("span", { class: "source-badge", text: "AI 필터 " + kwCount }) : null,
   ]);
   const main = el("div", { class: "source-main", title: s.notes || "" }, [
     el("span", { class: "source-name" + (disabled ? " is-disabled" : ""), text: name }),

@@ -501,11 +501,11 @@ html[data-theme="dark"] .tag-btn:hover { color: var(--ink); background: rgba(255
 .source-form-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
 .source-form-head .panel-title { margin: 0; }
 .source-form { display: flex; flex-direction: column; gap: 10px; }
-.form-row { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
-.form-label { flex: 0 0 74px; font-size: 0.78rem; font-weight: 600; color: var(--muted); padding-top: 6px; }
+.form-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.form-label { flex: 0 0 36px; min-width: 36px; font-size: 0.78rem; font-weight: 600; color: var(--muted); line-height: 1.25; }
 .form-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 10px; }
 .form-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.form-field .form-label { flex: none; padding-top: 0; }
+.form-field .form-label { flex: none; min-width: 0; padding-top: 0; }
 .source-form input[type="text"] {
   width: 100%; min-height: 34px; padding: 6px 10px; background: var(--bg); color: var(--ink);
   border: 1px solid var(--border-strong); border-radius: var(--radius); font-size: 0.84rem; outline: none;
@@ -520,24 +520,29 @@ html[data-theme="dark"] .tag-btn:hover { color: var(--ink); background: rgba(255
   margin: 0; padding: 8px 10px; border-radius: var(--radius-sm); font-size: 0.8rem; font-weight: 600;
   background: color-mix(in srgb, var(--good) 10%, transparent); color: var(--good); word-break: break-all;
 }
-.chip-row { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+/* 필터 칩은 항상 1줄 — 좁은 화면에서는 줄바꿈 대신 가로 스크롤 */
+.chip-row {
+  display: flex; flex-wrap: nowrap; gap: 4px; min-width: 0;
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+}
+.chip-row::-webkit-scrollbar { display: none; }
 .chip-btn {
   appearance: none; -webkit-appearance: none;
-  display: inline-flex; align-items: center; gap: 2px;
+  display: inline-flex; align-items: center; gap: 1px; flex-shrink: 0;
   border: 1px solid var(--border); border-radius: 999px; background: var(--surface);
-  color: var(--muted); padding: 4px 11px; font-size: 0.78rem; font-weight: 600;
-  min-height: 30px; white-space: nowrap; line-height: 1.2; transition: color 0.14s ease, background-color 0.14s ease, border-color 0.14s ease;
+  color: var(--muted); padding: 4px 7px; font-size: 0.7rem; font-weight: 600; letter-spacing: -0.02em;
+  min-height: 28px; white-space: nowrap; line-height: 1.2; transition: color 0.14s ease, background-color 0.14s ease, border-color 0.14s ease;
 }
 .chip-btn:hover { color: var(--ink); border-color: var(--border-strong); }
 .chip-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .chip-btn.active { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 700; }
-.chip-btn .chip-count { font-size: 0.7rem; font-weight: 500; opacity: 0.72; font-variant-numeric: tabular-nums; }
+.chip-btn .chip-count { font-size: 0.62rem; font-weight: 500; opacity: 0.72; font-variant-numeric: tabular-nums; }
 .admin-filters {
   display: flex; flex-direction: column; gap: 6px;
   padding: 4px 0 12px; margin-bottom: 6px; border-bottom: 1px solid var(--border);
 }
-.filter-row { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
-.filter-label { flex: 0 0 34px; font-size: 0.76rem; font-weight: 700; color: var(--muted); padding-top: 6px; white-space: nowrap; }
+.filter-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.filter-label { flex: 0 0 36px; min-width: 36px; font-size: 0.76rem; font-weight: 700; color: var(--muted); line-height: 1.25; white-space: nowrap; }
 .admin-sources-table { min-width: 820px; }
 .admin-sources-table td { vertical-align: middle; }
 .admin-sources-table td:first-child { white-space: normal; }
@@ -550,8 +555,6 @@ html[data-theme="dark"] .tag-btn:hover { color: var(--ink); background: rgba(255
   padding: 1px 6px; font-size: 0.66rem; font-weight: 700; letter-spacing: 0.02em;
   color: var(--muted); background: var(--surface-2); white-space: nowrap;
 }
-.source-badge.badge-youtube { color: #b91c1c; border-color: rgba(185, 28, 28, 0.3); background: rgba(185, 28, 28, 0.07); }
-html[data-theme="dark"] .source-badge.badge-youtube { color: #fca5a5; border-color: rgba(252, 165, 165, 0.3); background: rgba(252, 165, 165, 0.08); }
 .source-url { font-size: 0.7rem; color: var(--faint); max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .source-cat { white-space: nowrap; color: var(--ink-soft); font-size: 0.78rem; font-weight: 600; }
 .source-cat.is-none { color: var(--faint); font-weight: 500; }
@@ -700,11 +703,13 @@ html[data-theme="dark"] .modal-card { box-shadow: 0 16px 48px rgba(0, 0, 0, 0.6)
   .tag-btn { min-height: 36px; }
   .admin-head-actions { gap: 4px; }
   .form-grid { grid-template-columns: minmax(0, 1fr); }
-  .form-row { flex-direction: column; gap: 4px; }
+  .form-row { flex-direction: column; align-items: stretch; gap: 4px; }
   .form-label { flex: none; padding-top: 0; }
-  .filter-row { flex-direction: column; gap: 4px; }
+  .filter-row { flex-direction: column; align-items: stretch; gap: 4px; }
   .filter-label { flex: none; padding-top: 0; }
-  .chip-btn { min-height: 36px; padding: 5px 12px; font-size: 0.8rem; }
+  .chip-row { gap: 5px; }
+  .chip-btn { min-height: 36px; padding: 5px 12px; font-size: 0.8rem; letter-spacing: 0; }
+  .chip-btn .chip-count { font-size: 0.7rem; }
   .source-form input[type="text"] { min-height: 40px; font-size: 0.88rem; }
   .row-btn { min-height: 32px; padding: 4px 9px; }
   .admin-sources-table { min-width: 760px; }
