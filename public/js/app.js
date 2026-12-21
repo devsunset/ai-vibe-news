@@ -7,6 +7,9 @@ import {
   searchNews,
   getHealth,
   getAdminStatus,
+  createAdminSource,
+  updateAdminSource,
+  deleteAdminSource,
   voteArticle,
   fetchMe,
   registerAccount,
@@ -95,6 +98,22 @@ const state = {
     open: false,
     mode: "login",
     submitting: false,
+  },
+  // 관리자 동적 소스 관리 (#/admin)
+  admin: {
+    sources: [],
+    category: "all",
+    status: "all",
+    formOpen: false,
+    editingId: null,
+    fixedType: "",
+    kind: "feed",
+    feedType: "rss",
+    categoryHint: "cases",
+    lang: "en",
+    submitting: false,
+    confirmDeleteId: "",
+    confirmTimer: null,
   },
 };
 
@@ -1507,6 +1526,31 @@ async function initAuth() {
 const OVERALL_STATUS_LABELS = { ok: "정상", degraded: "일부 지연", down: "점검 필요" };
 const CIRCUIT_STATE_LABELS = { CLOSED: "정상", OPEN: "오류", HALF_OPEN: "복구 중" };
 const RUN_STATUS_LABELS = { ok: "성공", partial: "부분 성공", failed: "실패" };
+const ADMIN_CATEGORY_KEYS = ["llm", "opensource", "coding", "agent", "infra", "local", "security", "cases", "youtube"];
+const ADMIN_STATUS_FILTERS = [
+  { key: "all", label: "전체" },
+  { key: "ok", label: "정상" },
+  { key: "error", label: "오류" },
+  { key: "disabled", label: "비활성" },
+];
+const SOURCE_TYPE_LABELS = {
+  rss: "RSS",
+  atom: "ATOM",
+  github_releases: "GITHUB",
+  youtube: "YOUTUBE",
+  hn_algolia: "HN ALGOLIA",
+  hf_papers: "HF PAPERS",
+  hf_models: "HF MODELS",
+  github_trending: "GITHUB TRENDING",
+};
+const ADMIN_LEGACY_TYPES = ["hn_algolia", "hf_papers", "hf_models", "github_trending"];
+// sources.yaml 의 종합 코딩 채널용 기본 AI 키워드와 동일
+const DEFAULT_AI_KEYWORDS = [
+  "AI", "인공지능", "LLM", "GPT", "ChatGPT", "Claude", "클로드", "Gemini", "제미나이", "Cursor", "커서",
+  "Codex", "코덱스", "MCP", "Copilot", "코파일럿", "에이전트", "agent", "바이브", "프롬프트", "자동화",
+  "오픈AI", "OpenAI", "Anthropic", "앤트로픽", "DeepSeek", "딥시크", "Llama", "RAG", "노코드", "n8n",
+  "챗봇", "생성형", "모델",
+];
 
 function statusLabel(map, value, fallback) {
   if (value === null || value === undefined || value === "") return fallback || "-";
@@ -1514,14 +1558,510 @@ function statusLabel(map, value, fallback) {
   return Object.prototype.hasOwnProperty.call(map, key) ? map[key] : key;
 }
 
+function sourceTypeLabel(type) {
+  const key = String(type || "").toLowerCase();
+  return SOURCE_TYPE_LABELS[key] || key.toUpperCase() || "-";
+}
+
+function adminSourceStatusKey(s) {
+  if (!s.enabled) return "disabled";
+  if (s.circuit_state === "OPEN") return "error";
+  if (s.circuit_state === "HALF_OPEN") return "half";
+  return "ok";
+}
+
+function adminSourceMatches(s, category, status) {
+  if (category && category !== "all" && (s.category_hint || "") !== category) return false;
+  if (!status || status === "all") return true;
+  const key = adminSourceStatusKey(s);
+  if (status === "ok") return key === "ok";
+  if (status === "error") return key === "error" || key === "half";
+  if (status === "disabled") return key === "disabled";
+  return true;
+}
+
+function adminFilterChip(label, count, active, onClick) {
+  return el(
+    "button",
+    {
+      type: "button",
+      class: "chip-btn" + (active ? " active" : ""),
+      "aria-pressed": active ? "true" : "false",
+      onClick,
+    },
+    [label, el("span", { class: "chip-count", text: String(count) })]
+  );
+}
+
+function renderAdminFilters() {
+  const sources = state.admin.sources || [];
+  const catEl = $("admin-category-filters");
+  if (catEl) {
+    catEl.replaceChildren();
+    catEl.appendChild(
+      adminFilterChip("전체", sources.length, state.admin.category === "all", () => {
+        state.admin.category = "all";
+        renderAdminFilters();
+        renderAdminSources();
+      })
+    );
+    for (let i = 0; i < ADMIN_CATEGORY_KEYS.length; i++) {
+      const key = ADMIN_CATEGORY_KEYS[i];
+      const count = sources.filter((s) => (s.category_hint || "") === key).length;
+      catEl.appendChild(
+        adminFilterChip(CATEGORY_LABELS[key] || key, count, state.admin.category === key, () => {
+          state.admin.category = key;
+          renderAdminFilters();
+          renderAdminSources();
+        })
+      );
+    }
+  }
+  const stEl = $("admin-status-filters");
+  if (stEl) {
+    stEl.replaceChildren();
+    for (let i = 0; i < ADMIN_STATUS_FILTERS.length; i++) {
+      const opt = ADMIN_STATUS_FILTERS[i];
+      const count = sources.filter((s) => adminSourceMatches(s, "all", opt.key)).length;
+      stEl.appendChild(
+        adminFilterChip(opt.label, count, state.admin.status === opt.key, () => {
+          state.admin.status = opt.key;
+          renderAdminFilters();
+          renderAdminSources();
+        })
+      );
+    }
+  }
+}
+
+function createAdminSourceRow(s) {
+  const disabled = !s.enabled;
+  const stateText = disabled
+    ? "비활성"
+    : statusLabel(CIRCUIT_STATE_LABELS, s.circuit_state || "CLOSED", "정상");
+  const stateClass = disabled ? "state-disabled" : "state-" + (s.circuit_state || "CLOSED");
+  const name = s.source_name || s.source_id || "";
+  const kwCount = Array.isArray(s.keyword_filter) ? s.keyword_filter.length : 0;
+
+  const meta = el("div", { class: "source-meta" }, [
+    el("span", {
+      class: "source-badge" + ((s.source_type || "") === "youtube" ? " badge-youtube" : ""),
+      text: sourceTypeLabel(s.source_type),
+    }),
+    kwCount ? el("span", { class: "source-badge", text: "AI 필터 " + kwCount }) : null,
+  ]);
+  const main = el("div", { class: "source-main", title: s.notes || "" }, [
+    el("span", { class: "source-name" + (disabled ? " is-disabled" : ""), text: name }),
+    meta,
+    el("span", { class: "source-url", text: s.url || "", title: s.url || "" }),
+  ]);
+
+  const catKey = normalizeCategoryKey(s.category_hint || "", "");
+  const catCell = el("td", {}, [
+    el("span", {
+      class: "source-cat" + (catKey ? "" : " is-none"),
+      text: catKey ? CATEGORY_LABELS[catKey] || catKey : "-",
+    }),
+  ]);
+  const statusCell = el("td", {
+    class: stateClass,
+    title: s.last_error || "",
+    text: stateText,
+  });
+
+  let editBtn;
+  let toggleBtn;
+  let delBtn;
+  editBtn = el("button", { class: "row-btn", type: "button", text: "수정", onClick: () => beginEditSource(s) });
+  toggleBtn = el("button", {
+    class: "row-btn",
+    type: "button",
+    text: disabled ? "켜기" : "끄기",
+    onClick: () => toggleAdminSource(s, toggleBtn),
+  });
+  const confirming = state.admin.confirmDeleteId === s.id;
+  delBtn = el("button", {
+    class: "row-btn danger" + (confirming ? " confirming" : ""),
+    type: "button",
+    text: confirming ? "삭제 확인" : "삭제",
+    onClick: () => handleDeleteAdminSource(s, delBtn),
+  });
+  const actionsCell = el("td", { class: "admin-actions-cell" }, [
+    el("div", { class: "source-actions" }, [editBtn, toggleBtn, delBtn]),
+  ]);
+
+  return el("tr", { class: disabled ? "is-disabled" : "" }, [
+    el("td", {}, [main]),
+    catCell,
+    statusCell,
+    el("td", { text: String(s.consecutive_failures || 0) }),
+    el("td", { class: "last-success", text: s.last_success_at ? formatDateTime(s.last_success_at) : "-" }),
+    el("td", { text: s.last_http_status !== null && s.last_http_status !== undefined ? String(s.last_http_status) : "-" }),
+    actionsCell,
+  ]);
+}
+
+function renderAdminSources() {
+  const bodyEl = $("sources-body");
+  if (!bodyEl) return;
+  const all = state.admin.sources || [];
+  const visible = all.filter((s) => adminSourceMatches(s, state.admin.category, state.admin.status));
+  const countEl = $("source-count");
+  if (countEl) {
+    countEl.textContent = !all.length
+      ? ""
+      : visible.length === all.length
+      ? all.length + "개 소스"
+      : visible.length + " / " + all.length + "개 소스";
+  }
+  bodyEl.replaceChildren();
+  if (!visible.length) {
+    bodyEl.appendChild(
+      el("tr", {}, [
+        el("td", {
+          class: "admin-empty",
+          colspan: "7",
+          text: all.length ? "선택한 분류·상태에 해당하는 소스가 없습니다." : "등록된 소스가 없습니다.",
+        }),
+      ])
+    );
+    return;
+  }
+  for (let i = 0; i < visible.length; i++) bodyEl.appendChild(createAdminSourceRow(visible[i]));
+}
+
+function setSourceFormError(message) {
+  const errorEl = $("source-form-error");
+  if (!errorEl) return;
+  if (message) {
+    errorEl.textContent = message;
+    errorEl.classList.remove("hidden");
+  } else {
+    errorEl.textContent = "";
+    errorEl.classList.add("hidden");
+  }
+}
+
+function setSourceFormResult(message) {
+  const resultEl = $("source-form-result");
+  if (!resultEl) return;
+  if (message) {
+    resultEl.textContent = message;
+    resultEl.classList.remove("hidden");
+  } else {
+    resultEl.textContent = "";
+    resultEl.classList.add("hidden");
+  }
+}
+
+function setAdminChipActive(container, attr, value) {
+  if (!container) return;
+  const buttons = container.querySelectorAll(".chip-btn");
+  for (let i = 0; i < buttons.length; i++) {
+    const btn = buttons[i];
+    const on = btn.getAttribute(attr) === value;
+    btn.classList.toggle("active", on);
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+  }
+}
+
+function buildSourceCategoryChips() {
+  const box = $("source-category-chips");
+  if (!box || box.children.length) return;
+  for (let i = 0; i < ADMIN_CATEGORY_KEYS.length; i++) {
+    const key = ADMIN_CATEGORY_KEYS[i];
+    box.appendChild(
+      el("button", {
+        type: "button",
+        class: "chip-btn",
+        "data-cat": key,
+        "aria-pressed": "false",
+        text: CATEGORY_LABELS[key] || key,
+        onClick: () => {
+          state.admin.categoryHint = key;
+          updateAdminFormUi();
+        },
+      })
+    );
+  }
+}
+
+function updateAdminFormUi() {
+  const a = state.admin;
+  const panel = $("source-form-panel");
+  if (panel) panel.classList.toggle("hidden", !a.formOpen);
+  buildSourceCategoryChips();
+  setAdminChipActive($("source-kind-seg"), "data-kind", a.kind);
+  setAdminChipActive($("source-feed-type-seg"), "data-feedtype", a.feedType);
+  setAdminChipActive($("source-lang-seg"), "data-lang", a.lang);
+  setAdminChipActive($("source-category-chips"), "data-cat", a.categoryHint);
+  const feedRow = $("source-feed-type-row");
+  if (feedRow) feedRow.classList.toggle("hidden", a.kind !== "feed" || Boolean(a.fixedType));
+  const ytRow = $("source-youtube-filter-row");
+  if (ytRow) ytRow.classList.toggle("hidden", a.kind !== "youtube");
+  const urlLabel = $("source-url-label");
+  const urlInput = $("source-url-input");
+  const nameInput = $("source-name-input");
+  if (urlLabel) urlLabel.textContent = a.kind === "youtube" ? "@핸들 또는 채널 URL" : "피드 URL";
+  if (urlInput) {
+    urlInput.setAttribute(
+      "placeholder",
+      a.kind === "youtube" ? "@handle 또는 https://www.youtube.com/@handle" : "https://example.com/feed.xml"
+    );
+  }
+  if (nameInput) {
+    nameInput.setAttribute("placeholder", a.kind === "youtube" ? "유튜브는 비워두면 자동 추출" : "예: OpenAI News");
+  }
+  const kwCheck = $("source-kw-check");
+  const kwInput = $("source-kw-input");
+  if (kwInput && kwCheck) kwInput.disabled = !kwCheck.checked;
+  const title = $("source-form-title");
+  if (title) title.textContent = a.editingId ? "소스 수정" : "새 소스 추가";
+  const submit = $("source-form-submit");
+  if (submit) {
+    submit.disabled = Boolean(a.submitting);
+    submit.textContent = a.submitting
+      ? a.kind === "youtube"
+        ? "채널 확인 중…"
+        : "저장 중…"
+      : a.editingId
+      ? "수정 저장"
+      : "추가";
+  }
+}
+
+function beginAddSource() {
+  const a = state.admin;
+  a.editingId = null;
+  a.fixedType = "";
+  a.kind = "feed";
+  a.feedType = "rss";
+  a.categoryHint = "cases";
+  a.lang = "en";
+  a.formOpen = true;
+  a.submitting = false;
+  setSourceFormError("");
+  setSourceFormResult("");
+  const nameEl = $("source-name-input");
+  const urlEl = $("source-url-input");
+  const notesEl = $("source-notes-input");
+  const kwCheck = $("source-kw-check");
+  const kwInput = $("source-kw-input");
+  if (nameEl) nameEl.value = "";
+  if (urlEl) urlEl.value = "";
+  if (notesEl) notesEl.value = "";
+  if (kwCheck) kwCheck.checked = false;
+  if (kwInput) kwInput.value = "";
+  updateAdminFormUi();
+  const panel = $("source-form-panel");
+  if (panel && panel.scrollIntoView) panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  if (nameEl) setTimeout(() => nameEl.focus(), 40);
+}
+
+function beginEditSource(s) {
+  const a = state.admin;
+  a.editingId = s.id;
+  a.fixedType = ADMIN_LEGACY_TYPES.indexOf(s.source_type) >= 0 ? s.source_type : "";
+  a.kind = s.source_type === "youtube" ? "youtube" : "feed";
+  a.feedType = ["rss", "atom", "github_releases"].indexOf(s.source_type) >= 0 ? s.source_type : "rss";
+  a.categoryHint = s.category_hint || (a.kind === "youtube" ? "youtube" : "cases");
+  a.lang = s.lang === "ko" ? "ko" : "en";
+  a.formOpen = true;
+  a.submitting = false;
+  const nameEl = $("source-name-input");
+  const urlEl = $("source-url-input");
+  const notesEl = $("source-notes-input");
+  const kwCheck = $("source-kw-check");
+  const kwInput = $("source-kw-input");
+  if (nameEl) nameEl.value = s.source_name || s.name || "";
+  if (urlEl) urlEl.value = s.url || "";
+  if (notesEl) notesEl.value = s.notes || "";
+  const kws = Array.isArray(s.keyword_filter) ? s.keyword_filter : [];
+  if (kwCheck) kwCheck.checked = kws.length > 0;
+  if (kwInput) kwInput.value = kws.join(", ");
+  setSourceFormError("");
+  setSourceFormResult("");
+  updateAdminFormUi();
+  const panel = $("source-form-panel");
+  if (panel && panel.scrollIntoView) panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  if (urlEl) setTimeout(() => urlEl.focus(), 40);
+}
+
+function closeSourceForm() {
+  if (state.admin.submitting) return;
+  state.admin.formOpen = false;
+  state.admin.editingId = null;
+  state.admin.fixedType = "";
+  setSourceFormError("");
+  setSourceFormResult("");
+  updateAdminFormUi();
+}
+
+function collectSourcePayload() {
+  const a = state.admin;
+  const nameEl = $("source-name-input");
+  const urlEl = $("source-url-input");
+  const notesEl = $("source-notes-input");
+  const name = nameEl ? nameEl.value.trim() : "";
+  const url = urlEl ? urlEl.value.trim() : "";
+  const notes = notesEl ? notesEl.value.trim() : "";
+  let sourceType;
+  if (a.kind === "youtube") sourceType = "youtube";
+  else if (a.fixedType) sourceType = a.fixedType;
+  else sourceType = a.feedType || "rss";
+  const payload = {
+    source_type: sourceType,
+    name,
+    url,
+    category_hint: a.categoryHint || "",
+    lang: a.lang || "en",
+    notes: notes || null,
+    keyword_filter: [],
+  };
+  if (a.editingId) payload.id = a.editingId;
+  if (a.kind === "youtube") {
+    const kwCheck = $("source-kw-check");
+    const kwInput = $("source-kw-input");
+    if (kwCheck && kwCheck.checked) {
+      const raw = kwInput ? kwInput.value.trim() : "";
+      payload.keyword_filter = raw
+        ? raw.split(/[,\n]/).map((t) => t.trim()).filter(Boolean)
+        : DEFAULT_AI_KEYWORDS.slice();
+    }
+  }
+  return payload;
+}
+
+async function handleSourceSubmit(event) {
+  event.preventDefault();
+  const a = state.admin;
+  if (a.submitting) return;
+  setSourceFormError("");
+  setSourceFormResult("");
+  const payload = collectSourcePayload();
+  if (!payload.url) {
+    setSourceFormError(a.kind === "youtube" ? "@핸들 또는 채널 URL을 입력해 주세요." : "피드 URL을 입력해 주세요.");
+    const urlEl = $("source-url-input");
+    if (urlEl) urlEl.focus();
+    return;
+  }
+  if (a.kind !== "youtube" && !payload.name) {
+    setSourceFormError("소스 이름을 입력해 주세요.");
+    const nameEl = $("source-name-input");
+    if (nameEl) nameEl.focus();
+    return;
+  }
+  a.submitting = true;
+  updateAdminFormUi();
+  try {
+    const isEdit = Boolean(a.editingId);
+    const data = isEdit ? await updateAdminSource(payload) : await createAdminSource(payload);
+    a.submitting = false;
+    const bits = [];
+    if (data && data.channel_id) bits.push("유튜브 채널 ID: " + data.channel_id);
+    if (data && data.rss_url) bits.push("RSS: " + data.rss_url);
+    if (data && data.channel_name) bits.push("채널명: " + data.channel_name);
+    showToast(isEdit ? "소스를 수정했습니다." : "소스를 추가했습니다.");
+    if (isEdit) {
+      a.editingId = null;
+      a.fixedType = "";
+      a.formOpen = false;
+      updateAdminFormUi();
+    } else {
+      const nameEl = $("source-name-input");
+      const urlEl = $("source-url-input");
+      const notesEl = $("source-notes-input");
+      const kwCheck = $("source-kw-check");
+      const kwInput = $("source-kw-input");
+      if (nameEl) nameEl.value = "";
+      if (urlEl) urlEl.value = "";
+      if (notesEl) notesEl.value = "";
+      if (kwCheck) kwCheck.checked = false;
+      if (kwInput) kwInput.value = "";
+      updateAdminFormUi();
+    }
+    await loadStatus();
+    if (!isEdit && bits.length) setSourceFormResult(bits.join(" · "));
+  } catch (err) {
+    a.submitting = false;
+    updateAdminFormUi();
+    if (err && (err.status === 401 || err.status === 403)) {
+      resetSessionState("관리자 로그인이 필요합니다.");
+      return;
+    }
+    setSourceFormError(err && err.message ? err.message : "저장에 실패했습니다.");
+  }
+}
+
+async function toggleAdminSource(s, btn) {
+  if (btn && btn.disabled) return;
+  if (btn) btn.disabled = true;
+  try {
+    await updateAdminSource({ id: s.id, enabled: s.enabled ? 0 : 1 });
+    showToast((s.enabled ? "소스를 껐습니다" : "소스를 켰습니다") + ": " + (s.source_name || s.id));
+    await loadStatus();
+  } catch (err) {
+    if (btn) btn.disabled = false;
+    if (err && (err.status === 401 || err.status === 403)) {
+      resetSessionState("관리자 로그인이 필요합니다.");
+      return;
+    }
+    showToast(err && err.message ? err.message : "변경하지 못했습니다.", true);
+  }
+}
+
+async function handleDeleteAdminSource(s, btn) {
+  const a = state.admin;
+  if (!a.confirmDeleteId || a.confirmDeleteId !== s.id) {
+    a.confirmDeleteId = s.id;
+    if (a.confirmTimer) clearTimeout(a.confirmTimer);
+    a.confirmTimer = setTimeout(() => {
+      a.confirmDeleteId = "";
+      a.confirmTimer = null;
+      if (state.view === "status") renderAdminSources();
+    }, 4500);
+    renderAdminSources();
+    return;
+  }
+  a.confirmDeleteId = "";
+  if (a.confirmTimer) {
+    clearTimeout(a.confirmTimer);
+    a.confirmTimer = null;
+  }
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "삭제 중…";
+  }
+  try {
+    await deleteAdminSource(s.id);
+    if (a.editingId === s.id) {
+      a.editingId = null;
+      a.fixedType = "";
+      a.formOpen = false;
+      updateAdminFormUi();
+    }
+    showToast("소스를 삭제했습니다: " + (s.source_name || s.id));
+    await loadStatus();
+  } catch (err) {
+    if (btn) btn.disabled = false;
+    if (err && (err.status === 401 || err.status === 403)) {
+      resetSessionState("관리자 로그인이 필요합니다.");
+      return;
+    }
+    showToast(err && err.message ? err.message : "삭제하지 못했습니다.", true);
+    if (state.view === "status") renderAdminSources();
+  }
+}
+
 async function loadStatus() {
   const summaryEl = $("status-summary");
-  const bodyEl = $("sources-body");
   if (!isAdminUser()) {
     location.replace("#/feed");
     return;
   }
-  if (summaryEl) summaryEl.replaceChildren(el("p", { class: "muted small-text", text: "상태를 불러오는 중…" }));
+  if (summaryEl && !state.admin.sources.length) {
+    summaryEl.replaceChildren(el("p", { class: "muted small-text", text: "상태를 불러오는 중…" }));
+  }
   try {
     const data = await getAdminStatus();
     state.turnstileSiteKey = data.turnstile_site_key || "";
@@ -1548,23 +2088,15 @@ async function loadStatus() {
         el("div", { class: "stat" }, lastRunChildren)
       );
     }
-    if (bodyEl) {
-      bodyEl.replaceChildren();
-      const sources = Array.isArray(data.sources) ? data.sources : [];
-      for (let i = 0; i < sources.length; i++) {
-        const s = sources[i];
-        bodyEl.appendChild(
-          el("tr", {}, [
-            el("td", { text: s.source_name || s.source_id || "" }),
-            el("td", { class: "state-" + (s.circuit_state || "CLOSED"), text: statusLabel(CIRCUIT_STATE_LABELS, s.circuit_state || "CLOSED") }),
-            el("td", { text: String(s.consecutive_failures || 0) }),
-            el("td", { class: "last-success", text: s.last_success_at ? formatDateTime(s.last_success_at) : "-" }),
-            el("td", { text: s.last_http_status !== null && s.last_http_status !== undefined ? String(s.last_http_status) : "-" }),
-            el("td", { text: s.last_error || "" }),
-          ])
-        );
-      }
-    }
+    state.admin.sources = (Array.isArray(data.sources) ? data.sources : []).map((s) =>
+      Object.assign({}, s, {
+        enabled: s.enabled === undefined ? true : Boolean(s.enabled),
+        keyword_filter: Array.isArray(s.keyword_filter) ? s.keyword_filter : [],
+      })
+    );
+    renderAdminFilters();
+    renderAdminSources();
+    updateAdminFormUi();
   } catch (err) {
     if (err && (err.status === 401 || err.status === 403)) {
       resetSessionState("관리자 로그인이 필요합니다.");
@@ -1924,6 +2456,55 @@ function initEvents() {
   const statusRefresh = $("status-refresh");
   if (statusRefresh) statusRefresh.addEventListener("click", () => loadStatus());
 
+  // 관리자 동적 소스 관리 — 추가/수정 폼 · 분류/상태 칩 필터
+  const sourceAddBtn = $("source-add-btn");
+  if (sourceAddBtn) sourceAddBtn.addEventListener("click", () => beginAddSource());
+  const sourceFormClose = $("source-form-close");
+  if (sourceFormClose) sourceFormClose.addEventListener("click", () => closeSourceForm());
+  const sourceFormCancel = $("source-form-cancel");
+  if (sourceFormCancel) sourceFormCancel.addEventListener("click", () => closeSourceForm());
+  const sourceForm = $("source-form");
+  if (sourceForm) sourceForm.addEventListener("submit", handleSourceSubmit);
+  const sourceKindSeg = $("source-kind-seg");
+  if (sourceKindSeg) {
+    sourceKindSeg.addEventListener("click", (event) => {
+      const target = event.target instanceof Element ? event.target.closest(".chip-btn[data-kind]") : null;
+      if (!target || !sourceKindSeg.contains(target)) return;
+      const kind = target.getAttribute("data-kind") === "youtube" ? "youtube" : "feed";
+      state.admin.kind = kind;
+      state.admin.fixedType = "";
+      if (kind === "youtube") {
+        if (!state.admin.categoryHint || state.admin.categoryHint === "cases") state.admin.categoryHint = "youtube";
+      } else if (state.admin.categoryHint === "youtube") {
+        state.admin.categoryHint = "cases";
+      }
+      setSourceFormError("");
+      updateAdminFormUi();
+    });
+  }
+  const sourceFeedTypeSeg = $("source-feed-type-seg");
+  if (sourceFeedTypeSeg) {
+    sourceFeedTypeSeg.addEventListener("click", (event) => {
+      const target = event.target instanceof Element ? event.target.closest(".chip-btn[data-feedtype]") : null;
+      if (!target || !sourceFeedTypeSeg.contains(target)) return;
+      state.admin.feedType = target.getAttribute("data-feedtype") || "rss";
+      updateAdminFormUi();
+    });
+  }
+  const sourceLangSeg = $("source-lang-seg");
+  if (sourceLangSeg) {
+    sourceLangSeg.addEventListener("click", (event) => {
+      const target = event.target instanceof Element ? event.target.closest(".chip-btn[data-lang]") : null;
+      if (!target || !sourceLangSeg.contains(target)) return;
+      state.admin.lang = target.getAttribute("data-lang") || "en";
+      updateAdminFormUi();
+    });
+  }
+  const sourceKwCheck = $("source-kw-check");
+  if (sourceKwCheck) sourceKwCheck.addEventListener("change", () => updateAdminFormUi());
+  buildSourceCategoryChips();
+  updateAdminFormUi();
+
   window.addEventListener("hashchange", onRouteChange);
 
   document.addEventListener("keydown", (event) => {
@@ -1936,6 +2517,10 @@ function initEvents() {
     } else if (event.key === "Escape") {
       if (state.authModal.open) {
         closeAuthModal();
+        return;
+      }
+      if (state.admin.formOpen) {
+        closeSourceForm();
         return;
       }
       if (state.calendar.open) {

@@ -12,6 +12,7 @@ const RULES = {
   "/api/auth/login": { name: "login", limit: 20, window: 60 },
   "/api/auth/register": { name: "register", limit: 10, window: 300 },
   "/api/bookmarks": { name: "bookmarks", limit: 120, window: 60 },
+  "/api/admin/sources": { name: "admin_sources", limit: 120, window: 60 },
 };
 
 function shouldApplyRule(pathname, method) {
@@ -29,8 +30,8 @@ export async function onRequest(context) {
     return new Response(null, {
       status: 204,
       headers: {
-        Allow: "GET, POST, DELETE, OPTIONS",
-        "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
+        Allow: "GET, POST, PATCH, DELETE, OPTIONS",
+        "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
         "Access-Control-Allow-Headers": "Content-Type, cf-turnstile-response",
         "Access-Control-Max-Age": "86400",
       },

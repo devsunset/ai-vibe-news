@@ -243,6 +243,40 @@ export async function getAdminStatus() {
   return requestJson("/api/admin/status", { credentials: "same-origin", cache: "no-store" });
 }
 
+// 관리자 동적 소스 관리 (GET / POST / PATCH / DELETE /api/admin/sources)
+export async function getAdminSources() {
+  return requestJson("/api/admin/sources", { credentials: "same-origin", cache: "no-store" });
+}
+
+export async function createAdminSource(payload) {
+  return requestJson("/api/admin/sources", {
+    method: "POST",
+    credentials: "same-origin",
+    cache: "no-store",
+    headers: JSON_HEADERS,
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateAdminSource(payload) {
+  return requestJson("/api/admin/sources", {
+    method: "PATCH",
+    credentials: "same-origin",
+    cache: "no-store",
+    headers: JSON_HEADERS,
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteAdminSource(id) {
+  return requestJson("/api/admin/sources?id=" + encodeURIComponent(id), {
+    method: "DELETE",
+    credentials: "same-origin",
+    cache: "no-store",
+    headers: { Accept: "application/json" },
+  });
+}
+
 export async function voteArticle(articleId, turnstileToken) {
   const data = await requestJson("/api/vote", {
     method: "POST",

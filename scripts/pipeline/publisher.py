@@ -71,7 +71,7 @@ class CloudflareConfig:
         return cls(
             api_token=os.getenv("CLOUDFLARE_API_TOKEN", "").strip(),
             account_id=os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip(),
-            d1_database_id=os.getenv("D1_DATABASE_ID", "").strip(),
+            d1_database_id=(os.getenv("D1_DATABASE_ID") or os.getenv("CLOUDFLARE_D1_DATABASE_ID") or "").strip(),
             kv_namespace_id=os.getenv("KV_NAMESPACE_ID", "").strip(),
             vectorize_index=os.getenv("VECTORIZE_INDEX", "vibe-news-vec").strip() or "vibe-news-vec",
         )
@@ -82,7 +82,7 @@ class CloudflareConfig:
             env_names = {
                 "api_token": "CLOUDFLARE_API_TOKEN",
                 "account_id": "CLOUDFLARE_ACCOUNT_ID",
-                "d1_database_id": "D1_DATABASE_ID",
+                "d1_database_id": "D1_DATABASE_ID(또는 CLOUDFLARE_D1_DATABASE_ID)",
                 "kv_namespace_id": "KV_NAMESPACE_ID",
                 "vectorize_index": "VECTORIZE_INDEX",
             }

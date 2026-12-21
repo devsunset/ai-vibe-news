@@ -46,6 +46,7 @@ from pipeline.publisher import (  # noqa: E402
 )
 from pipeline.scorer import compute_score, score_cluster  # noqa: E402
 from pipeline.summarizer import ArticleInput, Summarizer, fallback_summary, normalize_category  # noqa: E402
+from storage.d1_client import load_sources_from_d1  # noqa: E402
 
 try:
     import httpx  # type: ignore
@@ -346,8 +347,7 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
 
     config = load_config()
     defaults = config.get("defaults") or {}
-    all_sources: list[dict[str, Any]] = config["sources"]
-    sources = [s for s in all_sources if s.get("enabled", True) or args.include_disabled]
+    yaml_sources: list[dict[str, Any]] = config["sources"]
 
     client: Any = None
     if not dry:
@@ -369,6 +369,22 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
         d1 = D1Client(cf_cfg, client)
         kv = KVClient(cf_cfg, client)
         vectorize = VectorizeClient(cf_cfg, client)
+
+    # -------- 동적 소스: D1 crawl_sources(enabled=1) 우선, 비어 있거나 --dry-run 이면 sources.yaml --------
+    source_origin = "yaml"
+    all_sources: list[dict[str, Any]] = yaml_sources
+    if not dry:
+        try:
+            db_sources = await load_sources_from_d1(
+                d1, yaml_sources, include_disabled=bool(args.include_disabled)
+            )
+        except Exception as exc:  # noqa: BLE001 — 테이블 미생성·조회 실패 시 yaml 폴백
+            log.warning("crawl_sources load failed; fallback to sources.yaml: %s", exc)
+            db_sources = []
+        if db_sources:
+            all_sources = db_sources
+            source_origin = "d1"
+    sources = [s for s in all_sources if s.get("enabled", True) or args.include_disabled]
 
     publisher = Publisher(d1, kv, vectorize, dry_run=dry)
     notifier = Notifier.from_env(client) if not dry else Notifier(None)
@@ -600,6 +616,7 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
             "mode": "dry-run" if dry else "production",
             "generated_at": finished_iso,
             "elapsed_ms": elapsed_ms,
+            "sources_origin": source_origin,
             "sources_configured": len(sources),
             "fetch": fetch_stats,
             "circuit": {

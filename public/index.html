@@ -165,15 +165,95 @@
           <h2>관리자 · 소스 &amp; 시스템 상태</h2>
           <a href="#/feed" class="admin-back-link">← 뉴스로 돌아가기</a>
         </div>
-        <button id="status-refresh" class="btn ghost small" type="button">새로고침</button>
+        <div class="admin-head-actions">
+          <button id="source-add-btn" class="btn small" type="button">+ 새 소스 추가</button>
+          <button id="status-refresh" class="btn ghost small" type="button">새로고침</button>
+        </div>
       </div>
       <div id="status-summary" class="status-summary"></div>
+
+      <!-- 소스 추가·수정 인라인 폼 -->
+      <section id="source-form-panel" class="panel source-form-panel hidden" aria-label="소스 추가·수정">
+        <div class="source-form-head">
+          <h3 id="source-form-title" class="panel-title">새 소스 추가</h3>
+          <button id="source-form-close" class="modal-close" type="button" aria-label="닫기">✕</button>
+        </div>
+        <form id="source-form" class="source-form" novalidate>
+          <div class="form-row">
+            <span class="form-label">유형</span>
+            <div id="source-kind-seg" class="chip-row" role="group" aria-label="소스 유형">
+              <button type="button" class="chip-btn active" data-kind="feed" aria-pressed="true">일반 RSS / Atom / GitHub</button>
+              <button type="button" class="chip-btn" data-kind="youtube" aria-pressed="false">유튜브 채널 (@핸들 또는 URL)</button>
+            </div>
+          </div>
+          <div id="source-feed-type-row" class="form-row">
+            <span class="form-label">피드 종류</span>
+            <div id="source-feed-type-seg" class="chip-row" role="group" aria-label="피드 종류">
+              <button type="button" class="chip-btn active" data-feedtype="rss" aria-pressed="true">RSS</button>
+              <button type="button" class="chip-btn" data-feedtype="atom" aria-pressed="false">Atom</button>
+              <button type="button" class="chip-btn" data-feedtype="github_releases" aria-pressed="false">GitHub Releases</button>
+            </div>
+          </div>
+          <div class="form-grid">
+            <label class="form-field" for="source-name-input">
+              <span class="form-label">이름</span>
+              <input id="source-name-input" type="text" maxlength="120" placeholder="유튜브는 비워두면 자동 추출" autocomplete="off">
+            </label>
+            <label class="form-field" for="source-url-input">
+              <span class="form-label" id="source-url-label">피드 URL</span>
+              <input id="source-url-input" type="text" maxlength="500" placeholder="https://example.com/feed.xml" autocomplete="off" required>
+            </label>
+          </div>
+          <div class="form-row">
+            <span class="form-label">분류</span>
+            <div id="source-category-chips" class="chip-row" role="group" aria-label="분류"></div>
+          </div>
+          <div class="form-row">
+            <span class="form-label">언어</span>
+            <div id="source-lang-seg" class="chip-row" role="group" aria-label="언어">
+              <button type="button" class="chip-btn" data-lang="ko" aria-pressed="false">한국어 (ko)</button>
+              <button type="button" class="chip-btn active" data-lang="en" aria-pressed="true">English (en)</button>
+            </div>
+          </div>
+          <div id="source-youtube-filter-row" class="form-row hidden">
+            <span class="form-label">AI 필터</span>
+            <div class="form-filter-wrap">
+              <label class="check-label"><input id="source-kw-check" type="checkbox"> AI 관련 영상만 수집 (키워드 필터)</label>
+              <input id="source-kw-input" type="text" maxlength="1500" placeholder="쉼표로 구분 · 비우면 기본 AI 키워드 사용" autocomplete="off">
+            </div>
+          </div>
+          <label class="form-field" for="source-notes-input">
+            <span class="form-label">메모 (선택)</span>
+            <input id="source-notes-input" type="text" maxlength="500" placeholder="예: @handle · 참고 메모" autocomplete="off">
+          </label>
+          <p id="source-form-error" class="auth-error hidden" role="alert"></p>
+          <p id="source-form-result" class="source-form-result hidden" role="status"></p>
+          <div class="source-form-actions">
+            <button id="source-form-submit" class="btn" type="submit">저장</button>
+            <button id="source-form-cancel" class="btn ghost" type="button">취소</button>
+          </div>
+        </form>
+      </section>
+
       <div class="panel">
-        <h3 class="panel-title">소스별 수집 상태</h3>
+        <div class="panel-head">
+          <h3 class="panel-title">소스별 수집 상태</h3>
+          <span id="source-count" class="muted small-text"></span>
+        </div>
+        <div class="admin-filters">
+          <div class="filter-row">
+            <span class="filter-label">분류</span>
+            <div id="admin-category-filters" class="chip-row" role="group" aria-label="분류 필터"></div>
+          </div>
+          <div class="filter-row">
+            <span class="filter-label">상태</span>
+            <div id="admin-status-filters" class="chip-row" role="group" aria-label="상태 필터"></div>
+          </div>
+        </div>
         <div class="table-wrap">
-          <table class="sources-table">
+          <table class="sources-table admin-sources-table">
             <thead>
-              <tr><th>소스</th><th>상태</th><th>연속 실패</th><th>마지막 성공</th><th>HTTP</th><th>마지막 오류</th></tr>
+              <tr><th>소스</th><th>분류</th><th>상태</th><th>연속 실패</th><th>마지막 성공</th><th>HTTP</th><th>관리</th></tr>
             </thead>
             <tbody id="sources-body"></tbody>
           </table>
@@ -184,7 +264,7 @@
 
   <footer class="site-footer">
     <div class="footer-inner">
-      <span>AI·바이브 코딩 뉴스</span>
+      <span class="footer-brand">AI·VIBE NEWS</span>
     </div>
   </footer>
 

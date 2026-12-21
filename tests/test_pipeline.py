@@ -520,5 +520,121 @@ class SourceConfigTest(unittest.TestCase):
         self.assertEqual(by_id["langchain_blog"]["url"], "https://www.langchain.com/blog/rss.xml")
 
 
+class D1SourceConfigTest(unittest.TestCase):
+    def _yaml_sources(self):
+        import yaml
+
+        cfg = yaml.safe_load((ROOT / "scripts" / "config" / "sources.yaml").read_text(encoding="utf-8"))
+        return cfg["sources"]
+
+    def test_row_to_source_youtube_keyword_filter(self):
+        from storage.d1_client import row_to_source
+
+        row = {
+            "id": "custom_yt01", "name": "테스트 AI 채널", "source_type": "youtube",
+            "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCabcdefghijklmnopqrstuv",
+            "category_hint": "youtube", "tier": "tier3", "lang": "ko", "enabled": 1,
+            "keyword_filter_json": json.dumps(["AI", "Claude", "MCP", "AI"], ensure_ascii=False),
+        }
+        src = row_to_source(row)
+        self.assertEqual(src["type"], "rss")          # fetcher 는 RSS 파서로 수집
+        self.assertEqual(src["source_type"], "youtube")
+        self.assertEqual(src["category"], "youtube")
+        self.assertEqual(src["tier"], 3)
+        self.assertEqual(src["weight"], 19.0)
+        self.assertEqual(src["keyword_filter"], ["AI", "Claude", "MCP"])
+        self.assertTrue(src["enabled"])
+
+    def test_row_to_source_aliases_params_and_base_weight(self):
+        from storage.d1_client import row_to_source
+
+        gh = row_to_source({"id": "c_gh", "name": "Repo", "source_type": "github_release",
+                            "url": "https://github.com/a/b/releases.atom", "category_hint": "coding",
+                            "tier": "tier2", "lang": "en", "enabled": 1})
+        self.assertEqual(gh["type"], "github_releases")
+        self.assertEqual(gh["weight"], 21.0)
+        hn = row_to_source(
+            {"id": "hackernews_ai", "name": "HN", "source_type": "hn_algolia",
+             "url": "https://hn.algolia.com/api/v1/search_by_date?query=AI+OR+LLM&tags=story&numericFilters=points%3E20&hitsPerPage=20",
+             "category_hint": "llm", "tier": "tier1", "lang": "en", "enabled": 1},
+            base={"id": "hackernews_ai", "weight": 26, "params": {"query": "ignored"}},
+        )
+        self.assertEqual(hn["type"], "hn_algolia")
+        self.assertEqual(hn["weight"], 26.0)                 # sources.yaml base weight 보완
+        self.assertEqual(hn["params"]["query"], "AI OR LLM")  # D1 URL 파라미터가 우선
+        self.assertEqual(hn["params"]["numeric_filters"], "points>20")
+        self.assertEqual(hn["params"]["hits_per_page"], 20)
+        disabled = row_to_source({"id": "x", "name": "X", "source_type": "rss",
+                                  "url": "https://example.com/feed", "enabled": 0})
+        self.assertFalse(disabled["enabled"])
+
+    def test_yaml_seed_rows_cover_all_sources(self):
+        from storage.d1_client import yaml_entry_to_row
+
+        sources = self._yaml_sources()
+        now = "2026-12-21T00:00:00Z"
+        rows = [yaml_entry_to_row(s, now) for s in sources]
+        self.assertEqual(len(rows), 86)
+        self.assertEqual(len({r["id"] for r in rows}), 86)
+        self.assertEqual(sum(1 for r in rows if r["enabled"] == 1), 83)
+        self.assertEqual(sum(1 for r in rows if r["enabled"] == 0), 3)
+        for r in rows:
+            self.assertTrue(str(r["url"]).startswith("https://"), r["id"])
+            self.assertRegex(r["tier"], r"^tier[123]$")
+            if r["id"] == "yt_jocoding":
+                self.assertEqual(r["source_type"], "youtube")
+                self.assertTrue(r["url"].startswith("https://www.youtube.com/feeds/videos.xml?channel_id=UC"))
+            if r["id"] == "hackernews_ai":
+                self.assertEqual(r["source_type"], "hn_algolia")
+                self.assertIn("hn.algolia.com", r["url"])
+            if r["id"] == "arxiv_cs_ai":
+                self.assertEqual(r["enabled"], 1)  # 시드에는 그대로 두고 사용자가 화면에서 끈다
+
+    def test_load_sources_from_d1_with_local_sqlite(self):
+        from storage.d1_client import load_sources_from_d1, yaml_entry_to_row
+
+        async def scenario():
+            d1 = LocalSqliteClient(ROOT / "db" / "schema.sql")
+            yaml_sources = self._yaml_sources()
+            # D1 이 비어 있으면 빈 목록 → main.py 가 sources.yaml 로 폴백
+            self.assertEqual(await load_sources_from_d1(d1, yaml_sources), [])
+
+            rows = [
+                yaml_entry_to_row(yaml_sources[0], "2026-12-21T00:00:00Z"),
+                {"id": "custom_abcd1234", "name": "새 채널", "source_type": "youtube",
+                 "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCnewchannelid0000000000",
+                 "category_hint": "youtube", "tier": "tier3", "lang": "ko", "enabled": 1,
+                 "keyword_filter_json": '["AI"]', "notes": None,
+                 "created_at": "2026-12-21T00:00:00Z", "updated_at": "2026-12-21T00:00:00Z"},
+                {"id": "custom_off", "name": "꺼진 소스", "source_type": "rss",
+                 "url": "https://example.com/feed.xml", "category_hint": "cases", "tier": "tier2",
+                 "lang": "en", "enabled": 0, "keyword_filter_json": None, "notes": None,
+                 "created_at": "2026-12-21T00:00:00Z", "updated_at": "2026-12-21T00:00:00Z"},
+            ]
+            for r in rows:
+                await d1.execute(
+                    "INSERT INTO crawl_sources (id, name, source_type, url, category_hint, tier, lang, "
+                    "enabled, keyword_filter_json, notes, created_at, updated_at) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    [r["id"], r["name"], r["source_type"], r["url"], r["category_hint"], r["tier"],
+                     r["lang"], r["enabled"], r["keyword_filter_json"], r["notes"], r["created_at"], r["updated_at"]],
+                )
+            enabled_sources = await load_sources_from_d1(d1, yaml_sources)
+            self.assertEqual([s["id"] for s in enabled_sources], ["custom_abcd1234", yaml_sources[0]["id"]])
+            new_src = enabled_sources[0]
+            self.assertEqual(new_src["type"], "rss")
+            self.assertEqual(new_src["category"], "youtube")
+            self.assertEqual(new_src["keyword_filter"], ["AI"])
+            seeded = enabled_sources[1]
+            # sources.yaml 의 weight 를 base 로 보완받는다
+            self.assertEqual(seeded["weight"], float(yaml_sources[0]["weight"]))
+            all_sources = await load_sources_from_d1(d1, yaml_sources, include_disabled=True)
+            self.assertEqual(len(all_sources), 3)
+            self.assertIn("custom_off", [s["id"] for s in all_sources])
+            d1.close()
+
+        asyncio.run(scenario())
+
+
 if __name__ == "__main__":
     unittest.main()

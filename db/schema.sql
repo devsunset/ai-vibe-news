@@ -243,3 +243,31 @@ CREATE TABLE IF NOT EXISTS user_bookmarks (
 );
 
 CREATE INDEX IF NOT EXISTS idx_user_bookmarks_user ON user_bookmarks(user_id, created_at DESC);
+
+-- ---------------------------------------------------------------------
+-- 13. 동적 크롤링 소스 관리 (관리자 #/admin 화면에서 추가·수정·켜기/끄기·삭제)
+-- ---------------------------------------------------------------------
+-- * sources.yaml 의 초기 시드(86개 = 활성 83 + 비활성 3)가 INSERT OR IGNORE 로 적재된다.
+-- * 파이프라인은 D1 환경변수가 있으면 enabled = 1 인 행을 우선 사용하고,
+--   비어 있거나 --dry-run 이면 sources.yaml 로 폴백한다.
+-- * source_type: rss · atom · github_releases · youtube · hn_algolia · hf_papers · hf_models · github_trending
+--   (유튜브는 관리자 화면에서 @핸들/채널 URL 을 입력하면 서버가 channel_id 를 추출해
+--    https://www.youtube.com/feeds/videos.xml?channel_id=UC... RSS URL 로 변환해 저장한다.)
+-- * category_hint: llm · opensource · coding · agent · infra · local · security · cases · youtube
+-- * keyword_filter_json: JSON 문자열 배열(예: ["AI","Claude","MCP"]) 또는 NULL
+CREATE TABLE IF NOT EXISTS crawl_sources (
+  id                  TEXT PRIMARY KEY,                 -- 예: yt_jocoding, custom_a1b2c3d4
+  name                TEXT NOT NULL,
+  source_type         TEXT NOT NULL DEFAULT 'rss',
+  url                 TEXT NOT NULL,
+  category_hint       TEXT,
+  tier                TEXT DEFAULT 'tier2',
+  lang                TEXT DEFAULT 'en',
+  enabled             INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
+  keyword_filter_json TEXT,
+  notes               TEXT,
+  created_at          TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  updated_at          TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_crawl_sources_enabled ON crawl_sources(enabled, category_hint);

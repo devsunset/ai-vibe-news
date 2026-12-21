@@ -22,6 +22,7 @@ GitHub Actions (크롤링 · 4단 에이전트 · 임베딩) ──► Cloudflar
 | 👤 **회원가입 · 로그인** | 이메일/비밀번호 계정(`users` 테이블, `role` = `user`/`admin`), PBKDF2-SHA256 해시, HMAC-SHA256 서명 세션 쿠키(`aivn_session`, HttpOnly·Secure·SameSite=Lax·7일) |
 | 🔖 **북마크 & 내 메모** | 비로그인 시 localStorage 저장 + JSON 내보내기/가져오기. **로그인 시 D1 클라우드 북마크(`user_bookmarks`)로 자동 병합·동기화** — 로그인 상태의 저장·삭제는 즉시 서버 반영, 로그아웃 시 로컬 상태 초기화. **북마크 화면에도 필터 2줄**: 9종 카테고리 밑줄 탭(건수 표시) + 커스텀 달력 팝오버(기본 **전체 보기**, 날짜 선택 시 해당 날짜 북마크만) + 정렬(최신순·인기순)으로 즉시 필터링되고 삭제·추가 시에도 현재 필터·건수가 바로 갱신된다 |
 | 🛡 **관리자 상태 모니터링** | `role = 'admin'` 계정으로 로그인했을 때만 상단 메뉴에 **`상태`** 탭이 나타나 `#/status`(또는 `#/admin`)에서 소스별 Circuit 상태·마지막 배치·기사 수를 표시(`/api/admin/status`). 비로그인·일반 사용자는 메뉴가 보이지 않고 경로 접근 시 `#/feed`로 이동 |
+| ⚙️ **관리자 동적 소스 관리** | `#/admin`에서 D1 `crawl_sources` 소스를 추가·수정·켜기/끄기·삭제(`GET/POST/PATCH/DELETE /api/admin/sources`, 모두 관리자 전용). 유튜브 `@핸들`·채널 URL을 입력하면 서버가 `channel_id(UC…)`를 추출해 `feeds/videos.xml` RSS URL로 자동 변환하고, 분류(9종)·상태(정상·오류·비활성) 칩 필터로 조회한다. 크롤러는 D1 환경변수가 있으면 `crawl_sources`의 `enabled=1` 소스를 우선 사용하고 비어 있거나 `--dry-run`이면 `sources.yaml`로 폴백 |
 | 🔔 **텔레그램 알림** | 90점+ 속보·크롤러 장애 텔레그램 경보 (Web Push는 2026-12-21 제거) |
 | 🧩 **과장(Hype) 필터** | 실용 지수(1~10) vs 과장 지수(1~10), 무료/무료 티어/유료 배지, 난이도 배지 |
 | 🛠 **원클릭 스니펫** | 본문에서 검증된 CLI 명령·패키지·GitHub 저장소·MCP 설정 JSON 복사 |
@@ -58,12 +59,13 @@ GitHub Actions (크롤링 · 4단 에이전트 · 임베딩) ──► Cloudflar
 ```
 ai-vibe-news/
 ├── .github/workflows/crawl-and-build.yml   # cron 일 4회(KST 07·12·18·23) + workflow_dispatch, SHA 핀닝, pip-audit
-├── db/schema.sql                           # D1 스키마: articles·FTS5+3종 트리거·source_health·push_subscriptions·users·user_bookmarks·인덱스
+├── db/schema.sql                           # D1 스키마: articles·FTS5+3종 트리거·source_health·crawl_sources·push_subscriptions·users·user_bookmarks·인덱스
 ├── scripts/
 │   ├── main.py                             # 파이프라인 엔트리 (--dry-run)
 │   ├── requirements.txt
 │   ├── config/sources.yaml                 # 83개 활성(86개 정의 중 3개 비활성) 공식 API/RSS/Atom 소스 (YouTube 34 포함)
 │   ├── fetchers/                           # base · rss · hn(Algolia) · hf · github
+│   ├── storage/d1_client.py                # D1 crawl_sources → 파이프라인 소스 변환(유튜브 RSS·params·시드)
 │   ├── pipeline/
 │   │   ├── circuit_breaker.py              # ⑦ 소스 격리(OPEN/HALF_OPEN/CLOSED)
 │   │   ├── extractor.py                    # Agent 1: 본문 메모리 추출 + ⑤ 스니펫 교차 검증
@@ -81,7 +83,8 @@ ai-vibe-news/
 │   ├── _middleware.js                      # ② Cache API 레이트 리밋 + 보안 헤더
 │   ├── _lib/{auth,dates,embed,http,rate_limit,retrieval,rrf,serialize}.js
 │   ├── auth/{register,login,logout,me}.js  # 회원가입·로그인·로그아웃·내 정보 (세션 쿠키)
-│   ├── admin/status.js                     # 관리자 전용 소스·배치·시스템 상세 상태
+│   ├── admin/status.js                     # 관리자 전용 소스·배치·시스템 상세 상태 (crawl_sources 메타 포함)
+│   ├── admin/sources.js                    # 관리자 전용 동적 소스 CRUD + 유튜브 @핸들 → channel_id/RSS 자동 변환
 │   ├── bookmarks.js                        # 로그인 사용자 클라우드 북마크 (GET/POST/DELETE)
 │   ├── news.js  dates.js  search.js  vote.js
 │   └── health.js                           # 공개 최소 상태 { status, turnstile_site_key }
@@ -235,10 +238,14 @@ npx wrangler pages secret put VOTE_SALT --project-name ai-vibe-news
 | GET | `/api/bookmarks` | 로그인 필수(미인증 401) — 내 북마크 `article_ids` + 기사 카드 `items` |
 | POST | `/api/bookmarks` | 로그인 필수 — `{ article_id }` 단건 또는 `{ article_ids: [...] }` 일괄 병합(`INSERT OR IGNORE`) |
 | DELETE | `/api/bookmarks` | 로그인 필수 — `{ article_id }` 삭제 |
-| GET | `/api/admin/status` | **관리자 전용**(미인증 401, 일반 사용자 403) — 소스별 Circuit 상태·마지막 배치·KV 메타·기사 수 요약 |
+| GET | `/api/admin/status` | **관리자 전용**(미인증 401, 일반 사용자 403) — 소스별 Circuit 상태·마지막 배치·KV 메타·기사 수 요약 + `crawl_sources` 메타(`category_hint`·`source_type`·`url`·`enabled`·`keyword_filter`) |
+| GET | `/api/admin/sources` | **관리자 전용** — `crawl_sources` 전체 + `source_health` 조인 결과 |
+| POST | `/api/admin/sources` | **관리자 전용** — 새 소스 추가. `source_type='youtube'` 또는 `@핸들`/youtube.com URL이면 채널 페이지에서 `channel_id`를 추출해 `https://www.youtube.com/feeds/videos.xml?channel_id=UC…`로 저장하고 응답에 `channel_id`·`rss_url` 반환 |
+| PATCH | `/api/admin/sources` | **관리자 전용** — `id` 기준 `name`·`url`·`source_type`·`category_hint`·`tier`·`lang`·`enabled`·`keyword_filter_json`·`notes` 수정(유튜브 URL/핸들 변경 시 재해석) |
+| DELETE | `/api/admin/sources?id=…` | **관리자 전용** — `crawl_sources` 및 `source_health`에서 삭제 |
 
 **세션 쿠키**: `aivn_session=<payload>.<HMAC-SHA256>; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=604800` (7일).
-**레이트 리밋**(`_middleware.js`, Cache API IP 버킷): `/api/vote` 10/60초, `/api/auth/login` 20/60초, `/api/auth/register` 10/300초, `/api/bookmarks` 120/60초, `/api/search` 60/60초.
+**레이트 리밋**(`_middleware.js`, Cache API IP 버킷): `/api/vote` 10/60초, `/api/auth/login` 20/60초, `/api/auth/register` 10/300초, `/api/bookmarks` 120/60초, `/api/search` 60/60초, `/api/admin/sources` 120/60초.
 
 ## 6. 보안 설계 요약
 
