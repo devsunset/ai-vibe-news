@@ -28,8 +28,8 @@ async function refreshButton(button) {
   try {
     const registration = await navigator.serviceWorker.ready;
     const subscription = await registration.pushManager.getSubscription();
-    button.textContent = subscription ? "🔕" : "🔔";
-    button.title = subscription ? "Web Push 알림 구독 중 (클릭하면 해제)" : "Web Push 알림 구독";
+    button.textContent = subscription ? "알림 켬" : "알림";
+    button.title = subscription ? "알림 구독 중 (누르면 해제)" : "Web Push 알림 구독";
   } catch (err) {
     // ignore
   }
@@ -65,7 +65,7 @@ export function initPushButton(options) {
           // 서버에 이미 없을 수도 있음 — 로컬 구독 해제는 계속 진행
         }
         await existing.unsubscribe();
-        button.textContent = "🔔";
+        button.textContent = "알림";
         onToast("알림 구독을 해제했습니다.");
         return;
       }
@@ -81,7 +81,7 @@ export function initPushButton(options) {
         applicationServerKey: urlBase64ToUint8Array(config.publicKey),
       });
       await subscribePush(subscription.toJSON());
-      button.textContent = "🔕";
+      button.textContent = "알림 켬";
       onToast("알림 구독 완료! 아침 주요 뉴스 Top 5 와 속보를 보내드립니다.");
     } catch (err) {
       onToast("알림 구독에 실패했습니다: " + (err && err.message ? err.message : "알 수 없는 오류"), true);

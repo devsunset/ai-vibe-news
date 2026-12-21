@@ -1,11 +1,13 @@
-// GET /api/news?category=&sort=score|latest|trending&cursor=&limit=20&tag=&source=&tier=
-// 커서 기반 무한 스크롤 피드.
+// GET /api/news?date=YYYY-MM-DD&category=&sort=score|latest|trending&cursor=&limit=40&tag=&source=&tier=
+// 커서 기반 무한 스크롤 피드. date 는 KST(Asia/Seoul) 기준 하루 범위 필터다.
 //  * 필터 없는 첫 페이지는 KV 핫 캐시(home_page1 / today_top5)에서 1ms 로 응답한다.
 //  * 그 외에는 D1 Prepared Statement + keyset 커서(score, published_at, id) 사용.
+//  * GET /api/news?dates=1 은 /api/dates 와 같은 날짜·카테고리별 건수 인덱스를 돌려준다.
 //  * 조회수(views) 업데이트는 절대 하지 않는다 — D1 쓰기 락/한도 보호 (v3.1 하드닝 ④).
 
 import { json, jsonError, clampInt, escapeLike } from "./_lib/http.js";
 import { rowToCard } from "./_lib/serialize.js";
+import { listArticleDates, dateRangeUtc, isValidDateString } from "./_lib/dates.js";
 
 const SORT_SQL = {
   score: "score DESC, published_at DESC, id DESC",
@@ -13,6 +15,8 @@ const SORT_SQL = {
   trending: "votes DESC, score DESC, published_at DESC, id DESC",
 };
 const CATEGORIES = new Set(["tools", "models", "mcp", "infra", "cases"]);
+// KV home_page1 캐시에 담아 두는 최대 기사 수 (이보다 큰 limit 요청은 D1 로 직접 간다)
+const KV_PAGE_SIZE = 60;
 
 function encodeCursor(obj) {
   return encodeURIComponent(JSON.stringify(obj));
@@ -39,16 +43,31 @@ export async function onRequestGet(context) {
   if (!env.DB) return jsonError(503, "db_unavailable", "D1 바인딩이 없습니다.");
 
   const url = new URL(request.url);
+
+  // ---- 날짜·카테고리별 건수 인덱스 (GET /api/news?dates=1) ----
+  if (url.searchParams.get("dates") === "1" || url.searchParams.get("dates") === "true") {
+    const data = await listArticleDates(env);
+    return json(data, 200, { "Cache-Control": "public, max-age=60, s-maxage=300" });
+  }
+
   const sortRaw = url.searchParams.get("sort") || "score";
   const sort = SORT_SQL[sortRaw] ? sortRaw : "score";
   const categoryRaw = (url.searchParams.get("category") || "").trim();
   const category = CATEGORIES.has(categoryRaw) ? categoryRaw : "";
+  const dateRaw = (url.searchParams.get("date") || "").trim();
+  let date = "";
+  if (dateRaw) {
+    if (!isValidDateString(dateRaw)) {
+      return jsonError(400, "invalid_date", "date 는 YYYY-MM-DD 형식이어야 합니다.");
+    }
+    date = dateRaw;
+  }
   const tag = (url.searchParams.get("tag") || "").trim().slice(0, 30);
   const source = (url.searchParams.get("source") || "").trim().slice(0, 40);
   const tier = clampInt(url.searchParams.get("tier"), 0, 3, 0);
-  const limit = clampInt(url.searchParams.get("limit"), 1, 50, 20);
+  const limit = clampInt(url.searchParams.get("limit"), 1, 100, 40);
   const cursor = decodeCursor(url.searchParams.get("cursor") || "");
-  const isDefaultView = !cursor && !category && !tag && !source && !tier;
+  const isDefaultView = !cursor && !category && !date && !tag && !source && !tier;
 
   // ---- KV 핫 캐시 (배치가 하루 4회 갱신한 키만 읽는다) ----
   if (isDefaultView && env.KV && (sort === "score" || sort === "latest")) {
@@ -59,17 +78,19 @@ export async function onRequestGet(context) {
       ]);
       const page = cached[0];
       const top = cached[1];
-      if (page && Array.isArray(page.items)) {
+      if (page && Array.isArray(page.items) && page.items.length >= limit) {
         let items = page.items;
         if (sort === "latest") {
           items = items.slice().sort((a, b) => String(b.published_at).localeCompare(String(a.published_at)));
         }
         const sliced = items.slice(0, limit);
-        const nextCursor = items.length > limit && sliced.length ? cursorFromCard(sliced[sliced.length - 1], sort) : null;
+        const nextCursor = sliced.length ? cursorFromCard(sliced[sliced.length - 1], sort) : null;
         const payload = {
           items: sliced,
           next_cursor: nextCursor,
           cached: true,
+          date: null,
+          category: null,
           generated_at: page.generated_at || null,
         };
         if (top && Array.isArray(top.items)) payload.top5 = top.items;
@@ -86,6 +107,13 @@ export async function onRequestGet(context) {
   if (category) {
     where.push("category = ?");
     params.push(category);
+  }
+  if (date) {
+    const range = dateRangeUtc(date);
+    if (range) {
+      where.push("published_at >= ? AND published_at < ?");
+      params.push(range.start, range.end);
+    }
   }
   if (tag) {
     where.push("tags_json LIKE ? ESCAPE '\\'");
@@ -123,7 +151,13 @@ export async function onRequestGet(context) {
   const items = pageRows.map(rowToCard);
   const nextCursor = hasMore && items.length ? cursorFromCard(items[items.length - 1], sort) : null;
 
-  const payload = { items, next_cursor: nextCursor, cached: false };
+  const payload = {
+    items,
+    next_cursor: nextCursor,
+    cached: false,
+    date: date || null,
+    category: category || null,
+  };
   if (isDefaultView) {
     let top5 = null;
     if (env.KV) {

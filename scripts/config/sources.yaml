@@ -17,7 +17,7 @@ version: "3.1"
 
 defaults:
   timeout_s: 8                 # 소스별 강제 타임아웃 (Circuit Breaker)
-  max_items_per_source: 15
+  max_items_per_source: 20
   circuit_failure_threshold: 3 # 3회 연속 실패 시 OPEN(격리)
   circuit_cooldown_minutes: 180
   user_agent: "ai-vibe-news-bot/3.1 (personal news aggregator; https://github.com/devsunset/ai-vibe-news)"

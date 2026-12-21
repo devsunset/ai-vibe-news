@@ -337,7 +337,7 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
         extractor = Extractor()
         await extractor.enrich_items([c.representative for c in selected], client, dry_run=dry)
 
-        pending_before = await publisher.pending_articles(limit=30)
+        pending_before = await publisher.pending_articles(limit=80)
         summarizer = Summarizer.from_env(client, dry_run=dry)
         entries = [
             (i, c.representative.source_name, c.representative.title, c.representative.url,
@@ -506,7 +506,9 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
 
         # -------- 11) KV 핫 캐시 (일 4회 배치 × 4키 = 16쓰기/일) --------
         top5 = await publisher.fetch_top5()
-        home_page1 = await publisher.fetch_cards("score", 30)
+        # 첫 화면에서 30개 이상을 바로 읽을 수 있도록 핫 캐시에 60건을 담는다(API limit 최대 100).
+        home_page1 = await publisher.fetch_cards("score", 60)
+        dates_index = await publisher.fetch_date_counts()
         count_rows = await d1.query("SELECT COUNT(*) AS c FROM articles")
         total_articles = int(count_rows[0]["c"]) if count_rows else 0
         meta = {
@@ -520,7 +522,7 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
             },
             "sources_open": [s.source_id for s in breaker.open_sources()],
         }
-        kv_writes = await publisher.write_hot_cache(top5, home_page1, radar_payload or {}, meta)
+        kv_writes = await publisher.write_hot_cache(top5, home_page1, radar_payload or {}, meta, dates_index=dates_index)
 
         # -------- 12) 로컬 SQLite 스모크 검증(FTS5 트리거 결과 확인) --------
         fts_check: dict[str, Any] = {}
@@ -573,6 +575,7 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
             "cold_tier": cold_stats,
             "push": push_stats,
             "kv_hot_cache": {"keys_written": kv_writes, "store_keys": sorted(getattr(kv, "store", {}).keys()) if dry else KV_HOT_KEYS_HINT},
+            "dates_index": {"dates": len(dates_index), "today": dates_index[0]["date"] if dates_index else None},
             "run_status": status,
             "sqlite_checks": fts_check,
             "report_samples": [row_to_card(p)["title_ko"] for p in payloads[:5]],
@@ -586,13 +589,13 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
             await client.aclose()
 
 
-KV_HOT_KEYS_HINT = ["home_page1", "latest_meta", "tech_radar", "today_top5"]
+KV_HOT_KEYS_HINT = ["dates_index", "home_page1", "latest_meta", "tech_radar", "today_top5"]
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="ai-vibe-news v3.1 pipeline")
     parser.add_argument("--dry-run", action="store_true", help="네트워크/Cloudflare 없이 로컬 SQLite 로 스모크 테스트")
-    parser.add_argument("--max-articles", type=int, default=60, help="한 실행에서 요약·적재할 최대 클러스터 수")
+    parser.add_argument("--max-articles", type=int, default=80, help="한 실행에서 요약·적재할 최대 클러스터 수 (기본 80)")
     parser.add_argument("--weekly", action="store_true", help="주간 기술 레이더 강제 갱신")
     parser.add_argument("--cold-tier", action="store_true", help="90일 콜드 티어링 강제 실행")
     parser.add_argument("--no-push", action="store_true", help="Web Push 발송 생략")

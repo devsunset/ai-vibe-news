@@ -256,6 +256,11 @@ class PublisherSqlTest(unittest.TestCase):
             await pub.save_source_health([s.to_row() for s in cb.states.values()])
             health = await d1.query("SELECT * FROM source_health WHERE source_id='hackernews_ai'")
             self.assertEqual(health[0]["total_success"], 1)
+            # KST 날짜 × 카테고리 집계 (2026-12-20T12:00:00Z = KST 2026-12-20 21:00)
+            date_counts = await pub.fetch_date_counts()
+            self.assertEqual(date_counts[0]["date"], "2026-12-20")
+            self.assertEqual(date_counts[0]["total"], 1)
+            self.assertEqual(date_counts[0]["categories"]["tools"], 1)
             # cold tier 대상 없음
             cold = await run_cold_tier(d1, None, None, days=90, dry_run=True)
             self.assertEqual(cold["fetched"], 0)

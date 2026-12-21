@@ -96,6 +96,7 @@ async function getCached(path, ttlMs) {
 
 export async function fetchNews(params) {
   const query = new URLSearchParams();
+  if (params.date) query.set("date", params.date);
   if (params.category) query.set("category", params.category);
   if (params.sort) query.set("sort", params.sort);
   if (params.cursor) query.set("cursor", params.cursor);
@@ -105,6 +106,10 @@ export async function fetchNews(params) {
   if (params.tier) query.set("tier", String(params.tier));
   const path = "/api/news?" + query.toString();
   return getCached(path, params.cursor ? 0 : DEFAULT_TTL_MS);
+}
+
+export async function fetchDates() {
+  return getCached("/api/dates", 60 * 1000);
 }
 
 export async function searchNews(params) {

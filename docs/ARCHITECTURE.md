@@ -35,7 +35,7 @@
         │
         ▼
 [Cloudflare Pages (public/) + Pages Functions (functions/api/)]
-  ├─ SPA/PWA: 반응형 다크/라이트, 기사 중심 뉴스 피드(주요 뉴스 5선 + 전체 뉴스 리스트), 기술 레이더 canvas, RAG 챗, 북마크/메모
+  ├─ SPA/PWA: 모바일 퍼스트 반응형(라이트 기본·다크 지원) 에디토리얼 기사 리스트, 날짜(KST)·카테고리 필터, 기술 레이더 canvas, AI 질문(RAG) 패널, 북마크/메모
   ├─ Functions: news · search · chat(SSE) · vote(Turnstile) · radar · push · health
   ├─ D1 (5GB): articles + articles_fts(FTS5, 3종 트리거) + source_health + tech_radar + push/subs
   ├─ KV (읽기 10만/일, 쓰기 1,000/일): today_top5 · home_page1 · tech_radar · latest_meta 만 사용
@@ -213,7 +213,7 @@
 | `manifest.json` | PWA 매니페스트(standalone, SVG 아이콘 any/maskable) |
 | `sw.js` | 앱 셸 오프라인 캐시(정적 cache-first, 내비게이션 network-first, API network-only), `push` / `notificationclick` / `pushsubscriptionchange` |
 | `js/api.js` | fetch 래퍼(45초 메모리 캐시), `safeHttpsUrl()`, SSE `streamChat()` 파서, 라벨 상수 |
-| `js/app.js` | 해시 라우터, 기사 카드/레이더 canvas/상태/북마크 렌더링, Turnstile 투표, 테마, "/" 단축키 |
+| `js/app.js` | 해시 라우터, 날짜·카테고리 필터, 기사 리스트/레이더 canvas/상태/북마크 렌더링, Turnstile 투표, 테마, "/" 단축키 |
 | `js/bookmarks.js` | localStorage 북마크 + 메모 + JSON 내보내기/가져오기(https URL·id 검증) |
 | `js/chat.js` | RAG 챗 UI — sources/토큰 스트림 점진 렌더링, 출처 링크 https 검증 |
 | `js/push.js` | PushManager 구독/해제, VAPID 공개키 변환, `/api/push` 등록 |
@@ -388,3 +388,10 @@ PY
 | GitHub Actions | Public 저장소 무제한 | 일 4회 × 2분 내외, `concurrency` 로 중복 방지 |
 | Gemini / Groq / GitHub Models | 각 무료 티어 | 8건 배치 요약 + RAG 챗 |
 | Telegram Bot / Web Push | 무제한 | 속보 + 일 1회 아침 푸시 |
+
+
+## API 추가: 날짜·카테고리 아카이브 (v3.3)
+
+- `GET /api/news?date=YYYY-MM-DD&category=&limit=40&sort=score|latest|trending&cursor=` — `date` 는 KST 하루 경계(전날 15:00Z ~ 당일 15:00Z, 상한 미포함)를 UTC ISO 범위로 변환해 `published_at` 을 필터한다. `limit` 기본 40, 최대 100.
+- `GET /api/news?dates=1` / `GET /api/dates` — `{ timezone: "Asia/Seoul", today, dates: [{ date, total, categories: { tools, models, mcp, infra, cases } }] }` 반환. KV `dates_index` 캐시 우선, 없으면 D1 `GROUP BY` 집계로 폴백.
+- 배치: `.github/workflows/crawl-and-build.yml` 이 `--max-articles "$MAX_ARTICLES"` (기본 80, repo variable `MAX_ARTICLES`)로 실행하고, pending 재처리 상한 80, KV `home_page1` 에 60건·`dates_index` 를 함께 기록한다.

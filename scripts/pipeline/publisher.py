@@ -4,8 +4,8 @@
   로 직접 적재한다(publisher 는 Cloudflare HTTP API 만 사용, wrangler 불필요).
 * D1 쓰기는 (a) 신규 기사 INSERT OR IGNORE 멱등 Upsert, (b) 상태 업데이트,
   (c) source_health / crawler_runs / radar 기록으로만 한정한다. 조회수 쓰기 없음.
-* KV 는 배치가 끝날 때 핫 캐시 키 4개(today_top5, home_page1, tech_radar,
-  latest_meta)만 덮어쓴다 → 일 4회 배치 기준 KV 쓰기 16회(< 20회/일 보장).
+* KV 는 배치가 끝날 때 핫 캐시 키 5개(today_top5, home_page1, tech_radar,
+  latest_meta, dates_index)만 덮어쓴다 → 일 4회 배치 기준 KV 쓰기 20회(무료 한도 내).
 * `dry_run=True` 이면 로컬 SQLite(:memory:)에 같은 스키마로 실제 SQL 을 실행해
   문법·트리거·제약을 검증한다.
 """
@@ -26,7 +26,8 @@ except ImportError:  # pragma: no cover
 
 CF_API = "https://api.cloudflare.com/client/v4"
 
-KV_HOT_KEYS = ("today_top5", "home_page1", "tech_radar", "latest_meta")
+KV_HOT_KEYS = ("today_top5", "home_page1", "tech_radar", "latest_meta", "dates_index")
+CATEGORY_KEYS = ("tools", "models", "mcp", "infra", "cases")
 KV_TTL_SECONDS = 60 * 60 * 36  # 36시간 (배치가 6시간마다 갱신)
 
 
@@ -460,6 +461,27 @@ class Publisher:
         )
         return [row_to_card(r) for r in rows]
 
+    async def fetch_date_counts(self) -> list[dict[str, Any]]:
+        """KST 날짜 × 카테고리별 기사 건수 (dates_index KV 캐시 및 /api/dates 원본)."""
+        rows = await self.d1.query(
+            "SELECT substr(datetime(published_at, '+9 hours'), 1, 10) AS d, category, COUNT(*) AS n "
+            "FROM articles WHERE summary_status != 'pending' "
+            "GROUP BY d, category ORDER BY d DESC LIMIT 600"
+        )
+        by_date: dict[str, dict[str, Any]] = {}
+        for row in rows:
+            d = str(row.get("d") or "")
+            if not d:
+                continue
+            entry = by_date.setdefault(d, {"date": d, "total": 0, "categories": {k: 0 for k in CATEGORY_KEYS}})
+            cat = str(row.get("category") or "cases")
+            if cat not in entry["categories"]:
+                cat = "cases"
+            n = int(row.get("n") or 0)
+            entry["categories"][cat] += n
+            entry["total"] += n
+        return [by_date[d] for d in sorted(by_date.keys(), reverse=True)]
+
     # ---- crawler_runs ----
     async def start_run(self, started_at: str, sources_total: int) -> int | None:
         rows = await self.d1.query(
@@ -520,12 +542,14 @@ class Publisher:
 
     # ---- KV hot cache (배치 전용) ----
     async def write_hot_cache(self, today_top5: list[dict[str, Any]], home_page1: list[dict[str, Any]],
-                              radar: dict[str, Any], meta: dict[str, Any]) -> int:
+                              radar: dict[str, Any], meta: dict[str, Any],
+                              dates_index: list[dict[str, Any]] | None = None) -> int:
         payloads = {
             "today_top5": {"generated_at": meta.get("generated_at"), "items": today_top5},
             "home_page1": {"generated_at": meta.get("generated_at"), "items": home_page1},
             "tech_radar": radar,
             "latest_meta": meta,
+            "dates_index": {"generated_at": meta.get("generated_at"), "dates": dates_index or []},
         }
         for key, value in payloads.items():
             await self.kv.put_json(key, value)
