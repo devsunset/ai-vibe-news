@@ -566,18 +566,13 @@ html[data-theme="dark"] .tag-btn:hover { color: var(--ink); background: rgba(255
 .row-btn:disabled { opacity: 0.5; cursor: default; }
 .admin-empty { padding: 22px 8px; text-align: center; color: var(--muted); font-size: 0.86rem; }
 
-/* ---------- 토스트 / Turnstile / 메모 ---------- */
+/* ---------- 토스트 / Turnstile ---------- */
 .toast {
   position: fixed; left: 50%; transform: translateX(-50%); bottom: 24px; z-index: 120;
   background: var(--ink); color: var(--bg); padding: 9px 14px; border-radius: var(--radius);
   font-size: 0.85rem; max-width: calc(100vw - 32px);
 }
 .toast.error { background: var(--bad); color: #fff; }
-.note-wrap { display: flex; gap: 6px; align-items: flex-start; margin-top: 10px; }
-.note-input {
-  flex: 1; min-height: 44px; resize: vertical; background: var(--surface);
-  border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 6px 8px; font-size: 0.84rem;
-}
 .turnstile-container { position: fixed; right: 12px; bottom: 24px; z-index: 130; background: var(--surface); padding: 6px; border-radius: var(--radius); border: 1px solid var(--border); }
 .noscript { padding: 20px; text-align: center; }
 

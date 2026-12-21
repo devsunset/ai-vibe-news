@@ -32,7 +32,7 @@
         ▼
 [Cloudflare Pages (public/) + Pages Functions (functions/api/)]
   ├─ SPA/PWA: 모바일 퍼스트 반응형(라이트 기본·다크 지원) 에디토리얼 기사 리스트
-  │           날짜(KST)·카테고리 9종 필터, 커스텀 달력, 최신순|인기순, 회원가입/로그인, 북마크·내 메모, 관리자 #/admin
+  │           날짜(KST)·카테고리 9종 필터, 커스텀 달력, 최신순|인기순, 회원가입/로그인, 북마크, 관리자 #/admin
   ├─ Functions: news · dates · search · vote(Turnstile) · health · auth · bookmarks · admin/status · admin/sources
   ├─ D1 (5GB): articles + articles_fts(FTS5, 3종 트리거) + source_health + crawl_sources + crawler_runs
   │            + vote_ledger + users + user_bookmarks
@@ -217,7 +217,7 @@
 | `sw.js` | Network-First 앱 셸 캐시(정적 자산·내비게이션 모두 네트워크 우선, 오프라인 시 캐시 폴백, `/api/*` network-only) |
 | `js/api.js` | fetch 래퍼(45초 메모리 캐시), `safeHttpsUrl()`, 카테고리·가격 라벨 상수 |
 | `js/app.js` | 해시 라우터(`#/feed`·`#/bookmarks`·`#/search?q=`·`#/status`·`#/admin`), 카테고리 탭, 커스텀 달력, 정렬 세그먼트, 기사 카드, 투표, 로그인 모달, 관리자 화면 |
-| `js/bookmarks.js` | localStorage 북마크 + 내 메모 + JSON 내보내기/가져오기, 로그인 시 `/api/bookmarks` 동기화 |
+| `js/bookmarks.js` | localStorage 북마크 + JSON 내보내기/가져오기, 로그인 시 `/api/bookmarks` 동기화 |
 | `css/style.css` | 에디토리얼 라이트/다크 테마 · 카드 · 필터 · 관리자 표 · 반응형 |
 
 - 라우트 `#/status`·`#/admin` 은 관리자(`role='admin'`) 로그인 시에만 접근할 수 있고, 그 외에는 `#/feed` 로 이동합니다.

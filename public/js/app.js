@@ -26,8 +26,6 @@ import {
   getBookmarks,
   isBookmarked,
   toggleBookmark,
-  updateNote,
-  removeBookmark,
   exportBookmarksJson,
   importBookmarksJson,
   onBookmarksChanged,
@@ -2135,37 +2133,8 @@ function renderBookmarks() {
       related: [],
       snippets: {},
     };
+    // 북마크 해제는 카드 액션 줄의 `저장됨` 토글(article-bookmark)로 바로 처리된다.
     const node = createCard(card, { hideVote: true });
-    const note = el("textarea", {
-      class: "note-input",
-      placeholder: "내 메모",
-      maxlength: "500",
-      rows: "2",
-      "aria-label": "기사 메모",
-    });
-    note.value = entry.note || "";
-    note.addEventListener("change", () => {
-      updateNote(entry.id, note.value);
-      showToast("메모를 저장했습니다.");
-    });
-    const removeBtn = el("button", {
-      class: "btn ghost small",
-      type: "button",
-      text: "삭제",
-      onClick: async () => {
-        if (removeBtn.disabled) return;
-        removeBtn.disabled = true;
-        try {
-          await removeBookmark(entry.id);
-          renderBookmarks();
-          showToast("북마크를 삭제했습니다.");
-        } catch (err) {
-          removeBtn.disabled = false;
-          if (!handleApiAuthError(err)) showToast("북마크를 삭제하지 못했습니다.", true);
-        }
-      },
-    });
-    node.appendChild(el("div", { class: "note-wrap" }, [note, removeBtn]));
     container.appendChild(node);
   }
 }

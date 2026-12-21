@@ -1,4 +1,4 @@
-// 북마크 & 내 메모 — 비로그인: localStorage / 로그인: /api/bookmarks 서버 동기화
+// 북마크 — 비로그인: localStorage / 로그인: /api/bookmarks 서버 동기화
 //  * 로그인 시 기존 localStorage 북마크를 서버에 자동 병합(POST article_ids) 후 서버 기준으로 재동기화
 //  * 로그인 상태의 토글·삭제는 서버 API(POST/DELETE /api/bookmarks)를 즉시 호출한다
 //  * 로그아웃 시 로컬 북마크 상태를 초기화한다 (다음 사용자에게 이전 계정 북마크가 남지 않게)
@@ -61,7 +61,6 @@ function entryFromCard(card, previous) {
       "",
     category: card.category || "",
     summary,
-    note: previous && previous.note ? previous.note : "",
     savedAt: card.bookmarked_at || card.savedAt || new Date().toISOString(),
     published_at: card.published_at || (previous && previous.published_at) || "",
     pricing_tier: card.pricing_tier || (previous && previous.pricing_tier) || "",
@@ -104,17 +103,7 @@ export async function toggleBookmark(card) {
     await addBookmarkApi(card.id);
   }
   const entry = entryFromCard(card, null);
-  entry.note = "";
   writeAll([entry].concat(list));
-  return true;
-}
-
-export function updateNote(id, note) {
-  const list = readAll();
-  const entry = list.find((item) => item.id === id);
-  if (!entry) return false;
-  entry.note = String(note || "").slice(0, 500);
-  writeAll(list);
   return true;
 }
 
@@ -195,7 +184,6 @@ export async function importBookmarksJson(text) {
         raw.summary && typeof raw.summary === "object"
           ? raw.summary
           : { summary_3lines: [], why_it_matters: "", action_tip: "" },
-      note: String(raw.note || "").slice(0, 500),
       savedAt: raw.savedAt || new Date().toISOString(),
       published_at: raw.published_at || "",
       pricing_tier: raw.pricing_tier || "",
