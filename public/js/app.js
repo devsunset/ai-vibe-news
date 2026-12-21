@@ -860,7 +860,7 @@ function createCard(card, options) {
   const title = el("h2", { class: "article-title" }, titleChildren);
 
   // 3) 원문 제목 + 원문 보기 ↗ — 한국어 제목 바로 아래 한 줄
-  //    유튜브 카드는 모두 한국어 유튜브라 원문 줄(.article-orig-row)을 렌더링하지 않는다(시청 버튼은 하단 액션 바로 이동).
+  //    유튜브 카드는 모두 한국어 유튜브라 원문 줄(.article-orig-row)을 렌더링하지 않는다(제목 클릭 시 유튜브 링크로 이동).
   const origTitleText = String(card.title_orig || "").trim();
   const origTitle =
     origTitleText && origTitleText !== String(titleText).trim()
@@ -957,20 +957,8 @@ function createCard(card, options) {
   if (related) extraParts.push(related);
   const extraBox = extraParts.length ? el("div", { class: "article-detail" }, extraParts) : null;
 
-  // 카드 하단 액션 바 — (유튜브: ▶ 쇼츠/영상 보기 ↗) · 북마크 · 유용해요 · 링크 복사 (모두 같은 30px 소프트 버튼)
+  // 카드 하단 액션 바 — 북마크 · 유용해요 · 링크 복사 (모두 같은 30px 소프트 버튼)
   const actionButtons = [];
-  if (isYoutube && href) {
-    actionButtons.push(
-      el("a", {
-        class: "card-btn yt-watch-btn yt-watch-" + ytKind,
-        href,
-        target: "_blank",
-        rel: "noopener noreferrer",
-        text: "▶ " + ytKindLabel + " 보기 ↗",
-        "aria-label": "유튜브 " + ytKindLabel + " 보기 (새 창)",
-      })
-    );
-  }
   actionButtons.push(bookmarkBtn);
   if (!options.hideVote && card.id) {
     const voteBtn = el("button", {

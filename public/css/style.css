@@ -398,20 +398,6 @@ html[data-theme="dark"] .card-btn {
   font-size: 0.75rem; font-weight: 600; color: var(--ink);
 }
 html[data-theme="dark"] .card-btn.article-origin { color: var(--ink); }
-/* 유튜브 시청 버튼 — 하단 액션 바 맨 앞 · ▶ 쇼츠 보기 ↗ / ▶ 영상 보기 ↗ */
-.card-btn.yt-watch-btn { font-weight: 600; }
-.card-btn.yt-watch-shorts { background: rgba(225, 29, 72, 0.1); color: #be123c; }
-.card-btn.yt-watch-video { background: color-mix(in srgb, var(--accent) 11%, transparent); color: var(--accent); }
-.card-btn.yt-watch-shorts:hover,
-.card-btn.yt-watch-shorts:focus-visible { background: rgba(225, 29, 72, 0.18); color: #9f1239; }
-.card-btn.yt-watch-video:hover,
-.card-btn.yt-watch-video:focus-visible { background: color-mix(in srgb, var(--accent) 19%, transparent); color: var(--accent); }
-html[data-theme="dark"] .card-btn.yt-watch-shorts { background: rgba(251, 113, 133, 0.16); color: #fda4af; }
-html[data-theme="dark"] .card-btn.yt-watch-shorts:hover,
-html[data-theme="dark"] .card-btn.yt-watch-shorts:focus-visible { background: rgba(251, 113, 133, 0.26); color: #fecdd3; }
-html[data-theme="dark"] .card-btn.yt-watch-video { background: rgba(147, 180, 255, 0.15); color: var(--accent); }
-html[data-theme="dark"] .card-btn.yt-watch-video:hover,
-html[data-theme="dark"] .card-btn.yt-watch-video:focus-visible { background: rgba(147, 180, 255, 0.25); color: var(--accent); }
 .card-btn:hover,
 .card-btn:focus-visible {
   background: rgba(24, 24, 27, 0.1); color: var(--ink); text-decoration: none; outline: none;
