@@ -21,7 +21,7 @@ import {
   CATEGORY_LABELS,
   normalizeCategoryKey,
   PRICING_LABELS,
-} from "./api.js?v=1.0.0";
+} from "./api.js?v=1.0.0-20261222";
 import {
   getBookmarks,
   isBookmarked,
@@ -32,7 +32,7 @@ import {
   setBookmarkRemote,
   syncBookmarksWithServer,
   clearLocalBookmarks,
-} from "./bookmarks.js?v=1.0.0";
+} from "./bookmarks.js?v=1.0.0-20261222";
 
 const THEME_KEY = "aivn_theme";
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
@@ -857,25 +857,6 @@ async function loadDates(options) {
 // ---------------------------------------------------------------------------
 // 기사 카드
 // ---------------------------------------------------------------------------
-function buildRelated(related) {
-  if (!Array.isArray(related) || !related.length) return null;
-  const details = el("details", { class: "related" });
-  details.appendChild(el("summary", { text: "관련 출처 " + related.length + "건" }));
-  const list = el("ul");
-  for (let i = 0; i < related.length; i++) {
-    const item = related[i];
-    const href = safeHttpsUrl(item && item.url);
-    const name = item && item.name ? item.name : "출처";
-    if (href) {
-      list.appendChild(el("li", {}, [el("a", { href, target: "_blank", rel: "noopener noreferrer", text: name })]));
-    } else {
-      list.appendChild(el("li", { text: name }));
-    }
-  }
-  details.appendChild(list);
-  return details;
-}
-
 // 실제 YouTube 영상 URL(youtube.com / m.youtube.com / www.youtube.com / youtu.be) 판별
 function isYouTubeUrl(url) {
   const raw = String(url || "").trim();
@@ -1048,10 +1029,6 @@ function createCard(card, options) {
     tagsBox = el("div", { class: "tags" }, tagButtons);
   }
 
-  // 참고 정보 — 있는 기사만: 관련 출처 (태그 아래 · 액션 바 위)
-  const related = buildRelated(card.related);
-  const extraBox = related ? el("div", { class: "article-detail" }, [related]) : null;
-
   // 카드 하단 액션 바 — 북마크 · 유용해요 · 링크 복사 (모두 같은 30px 소프트 버튼)
   const actionButtons = [];
   actionButtons.push(bookmarkBtn);
@@ -1086,8 +1063,8 @@ function createCard(card, options) {
   );
   const actionsLeft = el("div", { class: "card-actions-left" }, actionButtons);
   const foot = el("div", { class: "card-actions" }, [actionsLeft]);
-  // 카드 위→아래: 메타 → 제목 → 원문제목(+원문 보기) → 핵심 한줄 요약 → 3줄 요약 → 바로 해볼 것 → #태그 → (참고 정보) → 액션 바
-  const children = [meta, title, origRow, keyLine, summaryBox, actionTipBox, tagsBox, extraBox, foot];
+  // 카드 위→아래: 메타 → 제목 → 원문제목(+원문 보기) → 핵심 한줄 요약 → 3줄 요약 → 바로 해볼 것 → #태그 → 액션 바
+  const children = [meta, title, origRow, keyLine, summaryBox, actionTipBox, tagsBox, foot];
   return el("article", { class: "article-item" }, children);
 }
 
@@ -2304,7 +2281,6 @@ function renderBookmarks(options) {
       pricing_tier: entry.pricing_tier || "",
       tags: [],
       votes: 0,
-      related: [],
       snippets: {},
     };
     // 북마크 해제는 카드 액션 줄의 `저장됨` 토글(article-bookmark)로 바로 처리된다.

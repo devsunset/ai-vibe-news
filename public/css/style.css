@@ -449,18 +449,6 @@ html[data-theme="dark"] .card-btn:focus-visible {
 html[data-theme="dark"] .card-btn.is-active {
   background: rgba(96, 165, 250, 0.18); color: var(--accent);
 }
-/* 카드 본문 상세 — 접힘 없이 항상 노출 */
-.article-detail {
-  margin-top: 12px; padding: 12px 14px;
-  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-  word-break: keep-all;
-}
-.detail-para { margin: 0 0 8px; font-size: 0.88rem; line-height: 1.62; color: var(--ink-soft); }
-.detail-para:last-child { margin-bottom: 0; }
-.detail-para strong { color: var(--ink); font-weight: 700; margin-right: 6px; }
-.related { font-size: 0.82rem; color: var(--muted); margin-top: 10px; }
-.related summary { cursor: pointer; }
-.related ul { margin: 6px 0 0; padding-left: 18px; }
 .tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
 .tag-btn {
   border: none; background: rgba(24, 24, 27, 0.05); border-radius: 999px;
@@ -470,7 +458,6 @@ html[data-theme="dark"] .card-btn.is-active {
 html[data-theme="dark"] .tag-btn { background: rgba(255, 255, 255, 0.07); }
 .tag-btn:hover { color: var(--ink); background: rgba(24, 24, 27, 0.09); }
 html[data-theme="dark"] .tag-btn:hover { color: var(--ink); background: rgba(255, 255, 255, 0.12); }
-.detail-para strong { margin-right: 8px; }
 .empty-note { padding: 28px 0; color: var(--muted); font-size: 0.93rem; margin: 0; }
 .load-more-wrap { display: flex; justify-content: center; margin: 24px 0 0; }
 

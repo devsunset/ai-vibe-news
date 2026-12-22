@@ -7,7 +7,7 @@
 const VERSION = "v1.0.0";
 const CACHE_NAME = "ai-vibe-news-" + VERSION;
 // index.html 의 자산 링크·JS 모듈 import 에 붙인 버스팅 쿼리와 같은 값
-const ASSET_QUERY = "?v=1.0.0";
+const ASSET_QUERY = "?v=1.0.0-20261222";
 const APP_SHELL = [
   "/",
   "/index.html",
